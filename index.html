@@ -794,7 +794,7 @@ const FB_CONFIG_KEY='wakeSolveFirebaseConfig_v1';
 // Built-in Firebase project config: users do not need to enter this manually.
 const DEFAULT_FB_CONFIG={apiKey:'AIzaSyBtS9XyqAAcRFAGCebcnFoi5PelxZijYME',authDomain:'study-85b08.firebaseapp.com',projectId:'study-85b08',appId:'1:27771729874:web:c919150f4a43ed0b857a0b'};
 let fbApp=null,fbAuth=null,fbDb=null,cloudUser=null,cloudUnsub=null,applyingCloud=false,cloudReady=false,cloudSaveTimer=null;
-let sharedUploadQuestions=null,sharedUploadFileName='';let cloudSubsInitialized=false;let sharedBusy=new Set();let sharedBookWatchers={};let sharedBookVersions={};const SHARED_SUBS_KEY='wakeSolveSharedSubscriptions_v1';let sharedSubscriptions=(()=>{try{return JSON.parse(localStorage.getItem(SHARED_SUBS_KEY)||'[]')}catch(e){return []}})();let publicSharedCache=[];
+let cloudKnown={q:0,t:0},cloudLastSaveId='',cloudSnapToken=0,cloudWriteChain=Promise.resolve();let sharedUploadQuestions=null,sharedUploadFileName='';let cloudSubsInitialized=false;let sharedBusy=new Set();let sharedBookWatchers={};let sharedBookVersions={};const SHARED_SUBS_KEY='wakeSolveSharedSubscriptions_v1';let sharedSubscriptions=(()=>{try{return JSON.parse(localStorage.getItem(SHARED_SUBS_KEY)||'[]')}catch(e){return []}})();let publicSharedCache=[];
 function cloudStatus(msg){const el=document.getElementById('cloudStatus');if(el)el.textContent=msg}
 function loadFirebaseConfig(){try{const saved=JSON.parse(localStorage.getItem(FB_CONFIG_KEY)||'null');return saved&&saved.apiKey&&saved.authDomain&&saved.projectId&&saved.appId?saved:DEFAULT_FB_CONFIG}catch(e){return DEFAULT_FB_CONFIG}}
 function saveFirebaseConfig(){const cfg={apiKey:document.getElementById('fbApiKey').value.trim(),authDomain:document.getElementById('fbAuthDomain').value.trim(),projectId:document.getElementById('fbProjectId').value.trim(),appId:document.getElementById('fbAppId').value.trim()};if(!cfg.apiKey||!cfg.authDomain||!cfg.projectId||!cfg.appId){cloudStatus('設定が不足しています。4項目を入力してください。');return}localStorage.setItem(FB_CONFIG_KEY,JSON.stringify(cfg));initCloud(true)}
@@ -813,25 +813,33 @@ async function initCloud(showMessage=false){
       if (typeof fbAuth.authStateReady === 'function') await fbAuth.authStateReady();
       fbAuth.onAuthStateChanged(user=>{
         if(cloudUnsub){cloudUnsub();cloudUnsub=null}
-        Object.values(sharedBookWatchers).forEach(unsub=>{try{unsub()}catch(e){}});sharedBookWatchers={};sharedBookVersions={};cloudUser=user;cloudReady=false;cloudSubsInitialized=false;
+        Object.values(sharedBookWatchers).forEach(unsub=>{try{unsub()}catch(e){}});sharedBookWatchers={};sharedBookVersions={};cloudUser=user;cloudReady=false;cloudSubsInitialized=false;cloudLastSaveId='';cloudKnown={q:0,t:0};
         const userEl=document.getElementById('cloudUser');if(userEl)userEl.textContent=user?'ログイン中：'+user.email:'ログインしていません';
         if(user){
           showView('home');cloudStatus('ログイン状態を確認しました。クラウドデータを読み込んでいます…');
           const ref=fbDb.collection('users').doc(user.uid);
-          cloudUnsub=ref.onSnapshot(snap=>{
+          cloudUnsub=ref.onSnapshot(async snap=>{const myToken=++cloudSnapToken;
             if(!snap.exists){cloudReady=true;cloudSave(true);cloudStatus('ログイン中 · 初回データをクラウドに保存しました。');return}
             const data=snap.data();
-            if(!data||!Array.isArray(data.questions)){cloudReady=true;cloudStatus('クラウドデータ形式を確認できません。ローカルデータを保持しています。');return}
+            if(data.saveId&&data.saveId===cloudLastSaveId&&cloudReady){cloudKnown={q:Number(data.qChunks)||0,t:Number(data.tChunks)||0};return}
+            let remoteQuestions,remoteTrashList;
+            if(Array.isArray(data.questions)){remoteQuestions=data.questions;remoteTrashList=Array.isArray(data.deletedQuestions)?data.deletedQuestions:[];cloudKnown={q:0,t:0}}
+            else if(typeof data.qChunks==='number'){
+              try{remoteQuestions=await cloudReadChunks(ref,'q',data.qChunks);remoteTrashList=await cloudReadChunks(ref,'t',Number(data.tChunks)||0)}
+              catch(readErr){cloudReady=false;cloudStatus('クラウドの問題データを読み込めません：'+readErr.message+'。Firestoreルールで users/{uid}/chunks の読み書きを許可してください。');return}
+              if(myToken!==cloudSnapToken)return;
+              cloudKnown={q:data.qChunks,t:Number(data.tChunks)||0};
+            }else{cloudReady=true;cloudStatus('クラウドデータ形式を確認できません。ローカルデータを保持しています。');return}
             applyingCloud=true;try{
             const localQuestions=questions.map(q=>({...q}));
-            const remoteQuestions=data.questions;
+            
             const localTrash=deletedQuestions.map(q=>({...q}));
             const remoteHistory=data.learningHistory&&typeof data.learningHistory==='object'?data.learningHistory:{};
             const remoteSubs=Array.isArray(data.sharedSubscriptions)?data.sharedSubscriptions:[];const oldSubsJson=JSON.stringify(sharedSubscriptions);if(!cloudSubsInitialized){if(Array.isArray(data.sharedSubscriptions)){sharedSubscriptions=remoteSubs.filter(x=>x&&x.bookId)}else{const subMap=new Map(sharedSubscriptions.filter(x=>x&&x.bookId).map(x=>[String(x.bookId),x]));sharedSubscriptions=[...subMap.values()]}cloudSubsInitialized=true;}else{sharedSubscriptions=remoteSubs.filter(x=>x&&x.bookId);}try{localStorage.setItem(SHARED_SUBS_KEY,JSON.stringify(sharedSubscriptions))}catch(e){}
             const oldQuestionsJson=JSON.stringify(remoteQuestions);
-            const oldTrashJson=JSON.stringify(Array.isArray(data.deletedQuestions)?data.deletedQuestions:[]);
+            const oldTrashJson=JSON.stringify(remoteTrashList);
             const oldHistoryJson=JSON.stringify(remoteHistory);
-            const remoteTrashList=Array.isArray(data.deletedQuestions)?data.deletedQuestions:[];
+            
             questions=mergeQuestionsForSync(localQuestions,remoteQuestions,localTrash,remoteTrashList);
             if(quiz&&Array.isArray(quiz.items)){const byIdNow=new Map(questions.map(x=>[String(x.id),x]));quiz.items=quiz.items.map(it=>{const nq=byIdNow.get(String(it.id));if(!nq)return it;if(it.roundCorrect!==undefined)nq.roundCorrect=it.roundCorrect;return nq})}
             deletedQuestions=mergeTrashForSync(localTrash,remoteTrashList,questions);
@@ -857,9 +865,28 @@ async function initCloud(showMessage=false){
 async function cloudSignUp(){if(!fbAuth){await initCloud();if(!fbAuth){cloudStatus('Firebaseへの接続を確認できません。通信環境を確認してください。');return}}const email=document.getElementById('cloudEmail').value.trim(),pw=document.getElementById('cloudPassword').value;if(!email||pw.length<6){cloudStatus('メールアドレスと6文字以上のパスワードを入力してください。');return}try{await fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);await fbAuth.createUserWithEmailAndPassword(email,pw);showView('home');toast('アカウントを作成しました');showTutorial(false)}catch(e){cloudStatus('登録できません：'+e.message)}}
 async function cloudSignIn(){if(!fbAuth){await initCloud();if(!fbAuth){cloudStatus('Firebaseへの接続を確認できません。通信環境を確認してください。');return}}const email=document.getElementById('cloudEmail').value.trim(),pw=document.getElementById('cloudPassword').value;if(!email||!pw){cloudStatus('メールアドレスとパスワードを入力してください。');return}try{await fbAuth.setPersistence(firebase.auth.Auth.Persistence.LOCAL);await fbAuth.signInWithEmailAndPassword(email,pw);showView('home')}catch(e){cloudStatus('ログインできません：'+e.message)}}
 async function cloudSignOut(){if(fbAuth)try{await fbAuth.signOut()}catch(e){cloudStatus('ログアウトできません：'+e.message)}}
+const CLOUD_CHUNK_BYTES=700000,CLOUD_MAIN_BYTES=800000;
+function cloudBytes(s){return new TextEncoder().encode(s).length}
+function cloudClone(v){return JSON.parse(JSON.stringify(v===undefined?null:v))}
+function cloudChunk(list){const out=[];let cur=[],size=0;for(const item of (Array.isArray(list)?list:[])){const n=cloudBytes(JSON.stringify(item))+4;if(cur.length&&size+n>CLOUD_CHUNK_BYTES){out.push(cur);cur=[];size=0}cur.push(item);size+=n}if(cur.length)out.push(cur);return out}
+async function cloudReadChunks(userRef,prefix,count){const snaps=await Promise.all(Array.from({length:count},(_,i)=>userRef.collection('chunks').doc(prefix+'_'+i).get()));const out=[];snaps.forEach(s=>{if(s.exists&&Array.isArray(s.data().items))out.push(...s.data().items)});return out}
+function cloudHistoryForSave(){const h=cloudClone(learningHistory)||{};let recs=Array.isArray(h.__records)?h.__records:[];while(recs.length>20&&cloudBytes(JSON.stringify(h))>CLOUD_MAIN_BYTES){recs=recs.slice(Math.ceil(recs.length/2));h.__records=recs}return h}
+async function cloudWriteAll(){
+ if(!cloudUser||!fbDb)throw Error('クラウドに接続されていません');
+ const userRef=fbDb.collection('users').doc(cloudUser.uid),col=userRef.collection('chunks');
+ const qc=cloudChunk(questions),tc=cloudChunk(deletedQuestions);
+ for(let i=0;i<qc.length;i++)await col.doc('q_'+i).set({kind:'q',index:i,items:cloudClone(qc[i])});
+ for(let i=0;i<tc.length;i++)await col.doc('t_'+i).set({kind:'t',index:i,items:cloudClone(tc[i])});
+ const saveId=uid();cloudLastSaveId=saveId;
+ await userRef.set({format:2,qChunks:qc.length,tChunks:tc.length,saveId,learningHistory:cloudHistoryForSave(),studyPlus:cloudClone(studyPlus),sharedSubscriptions:cloudClone(sharedSubscriptions),updatedAt:firebase.firestore.FieldValue.serverTimestamp()});
+ const prev=cloudKnown;cloudKnown={q:qc.length,t:tc.length};
+ for(let i=qc.length;i<prev.q;i++)await col.doc('q_'+i).delete().catch(()=>{});
+ for(let i=tc.length;i<prev.t;i++)await col.doc('t_'+i).delete().catch(()=>{});
+}
+function cloudWriteSerial(){const p=cloudWriteChain.then(()=>cloudWriteAll());cloudWriteChain=p.catch(()=>{});return p}
 function cloudPayload(){return {questions:questions,deletedQuestions:deletedQuestions,learningHistory:learningHistory,studyPlus:studyPlus,sharedSubscriptions:sharedSubscriptions,updatedAt:firebase.firestore.FieldValue.serverTimestamp()}}
-async function cloudSaveNow(){if(!cloudUser||!fbDb||applyingCloud)throw Error('クラウドに接続されていません');clearTimeout(cloudSaveTimer);await fbDb.collection('users').doc(cloudUser.uid).set(cloudPayload());cloudStatus('同期中 · クラウドに保存しました')}
-function cloudSave(first=false){if(!cloudUser||!fbDb||!cloudReady&&!first||applyingCloud)return;clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(async()=>{try{await fbDb.collection('users').doc(cloudUser.uid).set(cloudPayload());cloudStatus('同期中 · クラウドに保存しました')}catch(e){cloudStatus('保存エラー：'+e.message+'。接続とFirestoreルールを確認してください。画像付きの問題が多くデータが約1MBを超えている場合も保存できません。')}},first?0:250)}
+async function cloudSaveNow(){if(!cloudUser||!fbDb||applyingCloud)throw Error('クラウドに接続されていません');clearTimeout(cloudSaveTimer);await cloudWriteSerial();cloudStatus('同期中 · クラウドに保存しました')}
+function cloudSave(first=false){if(!cloudUser||!fbDb||!cloudReady&&!first||applyingCloud)return;clearTimeout(cloudSaveTimer);cloudSaveTimer=setTimeout(async()=>{try{await cloudWriteSerial();cloudStatus('同期中 · クラウドに保存しました')}catch(e){cloudStatus('保存エラー：'+e.message+'。接続とFirestoreルール（users/{uid}/chunks の書き込み許可）を確認してください。')}},first?0:250)}
 const TUTORIAL_KEY='wakeSolveTutorialHidden_v1';
 const TUTORIAL_PAGES=[
  {t:'Wake & Solve の使い方',b:'<p>自分で問題を登録して、演習するアプリです。次の3つを順に説明します。</p><ol><li>タグごとの出題方法</li><li>問題を選んでJSONにし、共有する方法</li><li>共有した問題集を更新する方法</li></ol><p class="muted">この説明は、ホームの「使い方」からいつでも開けます。</p>'},
