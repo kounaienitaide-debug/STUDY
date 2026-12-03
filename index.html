@@ -354,7 +354,7 @@ html[data-theme=dark] .set-row select,html[data-theme=dark] .set-row input{backg
 <div class="set-row"><label for="setTextScale">文字の大きさ<small>画面のピンチ拡大はできない設定です。見づらいときはここで大きくします。</small></label><select id="setTextScale" onchange="setSetting('textScale',this.value)"><option value="1">標準</option><option value="1.12">大きめ</option><option value="1.25">特大</option></select></div>
 </div></div>
 <div class="more-group" id="sec-exam"><h3>試験日</h3><div class="more-list"><div class="set-box"><p id="examStatus" class="muted"></p><div class="sp-form"><input id="spExamName" maxlength="30" placeholder="試験名（任意）"><input id="spExamDate" type="date"><div class="sp-form-actions"><button class="btn small primary" type="button" onclick="spSaveExam()">保存</button><button class="btn small light" type="button" onclick="spQuickExam()">共通テスト 2027/1/16</button><button class="btn small danger" type="button" onclick="spClearExam()">解除</button></div></div></div></div></div>
-<div class="more-group"><h3>データ</h3><div class="more-list"><div class="set-box"><p>問題と学習記録をJSONファイルに書き出せます。機種変更やブラウザ変更に備えて、ときどき保存してください。</p><p class="muted" id="moreBackup"></p><h4 style="margin:14px 0 6px">保存容量</h4><div id="storageInfo"></div><p class="muted" style="margin:8px 0">画像つきの問題が多いと、ブラウザの保存容量がいっぱいになり、保存できなくなります。画像を縮小すると空きができます（画質は少し下がります）。</p><div class="actions" style="margin-top:0"><button class="btn light" type="button" id="shrinkBtn" onclick="shrinkAllImages()">画像を小さくして容量を空ける</button></div><div class="actions" style="margin-top:0"><button class="btn light" type="button" onclick="exportData()">↓ バックアップを作成</button><button class="btn light" type="button" onclick="document.getElementById('importFile').click()">↑ バックアップを読み込む</button><input class="hidden" id="importFile" type="file" accept="application/json,.json" onchange="importData(event)"></div></div></div></div>
+<div class="more-group"><h3>データ</h3><div class="more-list"><div class="set-box"><p>問題と学習記録をJSONファイルに書き出せます。機種変更やブラウザ変更に備えて、ときどき保存してください。</p><p class="muted" id="moreBackup"></p><h4 style="margin:14px 0 6px">保存容量</h4><div id="storageInfo"></div><p class="muted" style="margin:8px 0">画像は、問題データとは別の保存場所（IndexedDB）に保存します。画像を縮小すると、使用量を減らせます（画質は少し下がります）。</p><div class="actions" style="margin-top:0"><button class="btn light" type="button" id="shrinkBtn" onclick="shrinkAllImages(false)">画像を小さくする</button><button class="btn light" type="button" id="shrinkBtn2" onclick="shrinkAllImages(true)">さらに小さくする（画質は低め）</button></div><div class="actions" style="margin-top:0"><button class="btn light" type="button" onclick="exportData()">↓ バックアップを作成</button><button class="btn light" type="button" onclick="document.getElementById('importFile').click()">↑ バックアップを読み込む</button><input class="hidden" id="importFile" type="file" accept="application/json,.json" onchange="importData(event)"></div></div></div></div>
 <div class="more-group"><h3>アカウント・同期</h3><div class="more-list"><div class="set-box"><p class="muted" id="moreAccount"></p></div><button class="more-item" type="button" onclick="showView('alarm')"><span>ログイン・新規登録<small>ログインすると、端末間で問題と記録を同期できます</small></span></button></div></div>
 <div class="more-group"><h3>ヘルプ</h3><div class="more-list"><button class="more-item" type="button" onclick="showTutorial(false)"><span>使い方<small>タグごとの出題方法・共有のしかた</small></span></button></div></div>
 </section>
@@ -732,18 +732,18 @@ function mergeTrashForSync(localTrash,remoteTrash,mergedQuestions){
   return Array.from(byId.values()).filter(q=>!live.has(String(q.id)));
 }
 function mergeQuestionProgress(localQs,remoteQs,remoteHistory={}){const localById=new Map((localQs||[]).map(q=>[String(q.id),q]));const remoteById=new Map((remoteQs||[]).map(q=>[String(q.id),q]));const merged={...(remoteHistory||{}),...learningHistory};const combinedRecords=[...(Array.isArray(remoteHistory?.__records)?remoteHistory.__records:[]),...(Array.isArray(learningHistory.__records)?learningHistory.__records:[])];const recordMap=new Map(combinedRecords.map(r=>[String(r.id||`${r.questionId}-${r.at}`),r]));merged.__records=Array.from(recordMap.values()).sort((a,b)=>String(a.at||'').localeCompare(String(b.at||''))).slice(-500);for(const [id,lq] of localById){const rq=remoteById.get(id);const h=merged[id]||{};if(lq.hasBeenAttempted||Number(lq.attempts)>0||Number(lq.correct)>0||Number(lq.wrong)>0){merged[id]={...h,attempted:true,attempts:Math.max(Number(lq.attempts)||0,Number(localById.get(id)?.attempts)||0),lastStatus:h.lastStatus||((lq.lastResult===true)?'correct':(lq.lastResult===false?'wrong':'seen'))};}if(rq){rq.hasBeenAttempted=!!(rq.hasBeenAttempted||lq.hasBeenAttempted||merged[id]?.attempted);rq.attempts=Math.max(Number(rq.attempts)||0,Number(lq.attempts)||0);rq.correct=Math.max(Number(rq.correct)||0,Number(lq.correct)||0);rq.wrong=Math.max(Number(rq.wrong)||0,Number(lq.wrong)||0);if(lq.lastResult!==undefined&&rq.lastResult===undefined)rq.lastResult=lq.lastResult;}}for(const [id,rq] of remoteById){const h=merged[id]||{};if(rq.hasBeenAttempted||Number(rq.attempts)>0||Number(rq.correct)>0||Number(rq.wrong)>0)merged[id]={...h,attempted:true,attempts:Math.max(Number(rq.attempts)||0)};}learningHistory=merged;saveLearningHistory();return merged}
-function persist(){try{localStorage.setItem(KEY,JSON.stringify(questions));storageAvailable=true;renderAll();if(cloudUser&&!applyingCloud)cloudSave();achSoon();return true}catch(e){storageAvailable=false;renderAll();return false}}
+function persist(){try{localStorage.setItem(KEY,imgSerialize(questions));storageAvailable=true;renderAll();if(cloudUser&&!applyingCloud)cloudSave();achSoon();return true}catch(e){storageAvailable=false;renderAll();return false}}
 function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2,7)}
 function normalizeAnswer(value){return String(value??'').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase()}
 function loadTrash(){try{return JSON.parse(localStorage.getItem(TRASH_KEY)||'[]')}catch(e){return []}}
-function saveTrash(){try{localStorage.setItem(TRASH_KEY,JSON.stringify(deletedQuestions));return true}catch(e){toast('削除済み問題を保存できませんでした');return false}}
+function saveTrash(){try{localStorage.setItem(TRASH_KEY,imgSerialize(deletedQuestions));return true}catch(e){toast('削除済み問題を保存できませんでした');return false}}
 function purgeExpiredTrash(){const cutoff=Date.now()-7*24*60*60*1000;const before=deletedQuestions.length;deletedQuestions=deletedQuestions.filter(q=>Number(q.deletedAt||0)>cutoff);if(before!==deletedQuestions.length)saveTrash()}
 function moveToTrash(items){const now=Date.now();const ids=new Set(items.map(q=>q.id));deletedQuestions=deletedQuestions.filter(q=>!ids.has(q.id));deletedQuestions.push(...items.map(q=>({...q,deletedAt:now})));questions=questions.filter(q=>!ids.has(q.id));saveTrash();persist()}
 function bulkDeleteSelected(){const ids=[...selectedQuestionIds];const items=questions.filter(q=>ids.includes(q.id));if(!items.length){toast('削除する問題を選択してください');return}if(!confirm(`選択した${items.length}問を削除しますか？\n7日以内なら復元できます。`))return;moveToTrash(items);selectedQuestionIds.clear();toast(`${items.length}問を削除済み問題へ移動しました`);renderLibrary()}
 function toggleBulkSelection(){bulkSelectMode=!bulkSelectMode;if(!bulkSelectMode)selectedQuestionIds.clear();const panel=document.getElementById('bulkSelectPanel');if(panel)panel.classList.toggle('hidden',!bulkSelectMode);const btn=document.getElementById('bulkSelectToggle');if(btn)btn.textContent=bulkSelectMode?'選択を終了':'まとめて選択';renderLibrary()}
 function updateSelectedQuestionCount(){const el=document.getElementById('selectedQuestionCount');if(el)el.textContent=`${selectedQuestionIds.size}問選択中`;const btn=document.querySelector('button[onclick="exportSelectedQuestions()"]');if(btn)btn.disabled=selectedQuestionIds.size===0;const del=document.querySelector('button[onclick="bulkDeleteSelected()"]');if(del)del.disabled=selectedQuestionIds.size===0}
 function toggleSelectAll(checked){document.querySelectorAll('.question-select').forEach(el=>{el.checked=checked;if(checked)selectedQuestionIds.add(el.value);else selectedQuestionIds.delete(el.value)});updateSelectedQuestionCount()}
-function exportSelectedQuestions(){const ids=new Set([...selectedQuestionIds].map(String));const selected=questions.filter(q=>ids.has(String(q.id)));if(!selected.length){toast('保存する問題を選択してください');return}const payload={app:'Wake & Solve',version:20,exportedAt:new Date().toISOString(),questions:selected};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='wake-solve-selected-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast(`${selected.length}問のJSON保存を開始しました`)}
+function exportSelectedQuestions(){if(imgNotReady())return;const ids=new Set([...selectedQuestionIds].map(String));const selected=questions.filter(q=>ids.has(String(q.id)));if(!selected.length){toast('保存する問題を選択してください');return}const payload={app:'Wake & Solve',version:20,exportedAt:new Date().toISOString(),questions:selected};const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='wake-solve-selected-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast(`${selected.length}問のJSON保存を開始しました`)}
 function restoreQuestion(id){const q=deletedQuestions.find(x=>x.id===id);if(!q)return;const restored={...q};delete restored.deletedAt;deletedQuestions=deletedQuestions.filter(x=>x.id!==id);questions.unshift(restored);saveTrash();persist();renderTrash();toast('問題を復元しました')}
 function permanentlyDeleteQuestion(id){const q=deletedQuestions.find(x=>x.id===id);if(!q)return;if(!confirm('この問題を完全に削除します。この操作は取り消せません。'))return;deletedQuestions=deletedQuestions.filter(x=>x.id!==id);saveTrash();renderTrash();toast('完全に削除しました')}
 function renderTrash(){purgeExpiredTrash();const el=document.getElementById('trashList');if(!el)return;document.getElementById('trashCount').textContent=`${deletedQuestions.length}問 · 削除から7日以内なら復元できます`;el.innerHTML=deletedQuestions.length?deletedQuestions.slice().sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0)).map(q=>`<article class="qcard"><div class="qtop"><div class="tags"><span class="tag">${esc(q.subject||'その他')}</span><span class="tag">完全削除まで ${Math.max(0,7-Math.floor((Date.now()-(q.deletedAt||Date.now()))/86400000))}日</span></div><span class="muted">${new Date(q.deletedAt||Date.now()).toLocaleDateString()}に削除</span></div><div class="qtext">${esc(q.question||'')}</div><div class="qfoot"><span class="muted">答え：${esc(q.answer||'')}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small light" onclick="restoreQuestion('${q.id}')">復元</button><button class="btn small danger" onclick="permanentlyDeleteQuestion('${q.id}')">完全削除</button></div></div></article>`).join(''):'<div class="empty"><strong>削除した問題はありません</strong>削除した問題はここに7日間保管されます。</div>'}
@@ -1128,8 +1128,8 @@ function removeQuestionImage(i){pendingQuestionImages.splice(i,1);renderQuestion
 async function handleExplanationImages(e){let files=Array.from(e.target.files||[]);if(!files.length)return;for(let file of files){try{let data=await compressImage(file,1000,.62);pendingExplanationImages.push({name:file.name,data})}catch(err){toast(file.name+'を追加できませんでした')}}renderExplanationImagePreviews();e.target.value=''}
 function renderExplanationImagePreviews(){let el=document.getElementById('explanationImagePreviews');if(!el)return;el.innerHTML=pendingExplanationImages.map((x,i)=>`<div class="image-preview"><img src="${esc(x.data)}" alt="${esc(x.name)}"><div class="muted">${esc(x.name)}</div><button class="btn small danger" type="button" onclick="removeExplanationImage(${i})">削除</button></div>`).join('')}
 function removeExplanationImage(i){pendingExplanationImages.splice(i,1);renderExplanationImagePreviews()}
-function exportData(){lsSet(BACKUP_KEY,String(Date.now()));achSoon();let blob=new Blob([JSON.stringify({app:'Wake & Solve',version:20,exportedAt:new Date().toISOString(),questions,studyPlus,learningHistory:{__records:(Array.isArray(learningHistory.__records)?learningHistory.__records:[])}},null,2)],{type:'application/json'});let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='wake-solve-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('バックアップのダウンロードを開始しました');try{renderMenuCard();if(currentView==='more')renderMore()}catch(e){}}
-function importData(e){let f=e.target.files&&e.target.files[0];if(!f)return;let input=e.target;let r=new FileReader();r.onload=()=>{try{let data=JSON.parse(r.result),arr=Array.isArray(data)?data:data.questions;if(!Array.isArray(arr))throw Error('invalid backup');let valid=arr.filter(q=>q&&typeof q.question==='string'&&typeof q.answer==='string');if(!valid.length&&arr.length)throw Error('no valid questions');const pairKey=q=>JSON.stringify([String(q.question??''),String(q.answer??'')]);const knownPairs=new Set(questions.map(pairKey));let unique=[],skipped=0;for(const src of valid){const key=pairKey(src);if(String(src.question??'')!==''&&String(src.answer??'')!==''&&knownPairs.has(key)){skipped++;continue}knownPairs.add(key);unique.push(src)}if(!unique.length){toast(`読み込み対象の${valid.length}問はすべて登録済みです。重複追加はありません。`);return}if(!confirm(`${valid.length}問を確認しました。\n新規追加：${unique.length}問\n問題文と答えが完全一致するためスキップ：${skipped}問\n\n新しい問題だけ追加しますか？`))return;let ids=new Set(questions.map(q=>q.id));unique.forEach(src=>{let q={...src};if(!q.id||ids.has(q.id))q.id=uid();ids.add(q.id);questions.push({...q,attempts:Number(q.attempts)||0,correct:Number(q.correct)||0,wrong:Number(q.wrong)||0})});try{if(data&&!Array.isArray(data)&&data.studyPlus)mergeStudyPlus(data.studyPlus)}catch(spErr){console.error(spErr)}try{if(data&&!Array.isArray(data)&&data.learningHistory)mergeHistoryRecords(data.learningHistory.__records)}catch(hErr){console.error(hErr)}if(!persist())throw Error('storage failed');toast(`${unique.length}問を追加しました。完全一致によるスキップ：${skipped}問`)}catch(err){toast(err.message==='storage failed'?'保存容量不足で読み込めませんでした。既存データをバックアップしてください。':'JSONファイルを読み込めませんでした。LeArBOのバックアップJSONを選んでください。')}finally{input.value=''}};r.onerror=()=>{toast('ファイルを読み取れませんでした');input.value=''};r.readAsText(f)}
+function exportData(){if(imgNotReady())return;lsSet(BACKUP_KEY,String(Date.now()));achSoon();let blob=new Blob([JSON.stringify({app:'Wake & Solve',version:20,exportedAt:new Date().toISOString(),questions,studyPlus,learningHistory:{__records:(Array.isArray(learningHistory.__records)?learningHistory.__records:[])}},null,2)],{type:'application/json'});let url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='wake-solve-backup-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);toast('バックアップのダウンロードを開始しました');try{renderMenuCard();if(currentView==='more')renderMore()}catch(e){}}
+function importData(e){let f=e.target.files&&e.target.files[0];if(!f)return;let input=e.target;let r=new FileReader();r.onload=()=>{try{let data=JSON.parse(r.result),arr=Array.isArray(data)?data:data.questions;if(!Array.isArray(arr))throw Error('invalid backup');let valid=arr.filter(q=>q&&typeof q.question==='string'&&q.question.trim()!==''&&typeof q.answer==='string');if(!valid.length&&arr.length)throw Error('no valid questions');const pairKey=q=>JSON.stringify([String(q.question??''),String(q.answer??'')]);const knownPairs=new Set(questions.map(pairKey));let unique=[],skipped=0;for(const src of valid){const key=pairKey(src);if(String(src.question??'')!==''&&String(src.answer??'')!==''&&knownPairs.has(key)){skipped++;continue}knownPairs.add(key);unique.push(src)}if(!unique.length){toast(`読み込み対象の${valid.length}問はすべて登録済みです。重複追加はありません。`);return}if(!confirm(`${valid.length}問を確認しました。\n新規追加：${unique.length}問\n問題文と答えが完全一致するためスキップ：${skipped}問\n\n新しい問題だけ追加しますか？`))return;let ids=new Set(questions.map(q=>q.id));unique.forEach(src=>{let q={...src};if(!practiceSubjects.includes(q.subject))q.subject='その他';if(!['基礎','標準','応用'].includes(q.difficulty))q.difficulty='標準';if(!q.id||ids.has(q.id))q.id=uid();ids.add(q.id);questions.push({...q,attempts:Number(q.attempts)||0,correct:Number(q.correct)||0,wrong:Number(q.wrong)||0})});try{if(data&&!Array.isArray(data)&&data.studyPlus)mergeStudyPlus(data.studyPlus)}catch(spErr){console.error(spErr)}try{if(data&&!Array.isArray(data)&&data.learningHistory)mergeHistoryRecords(data.learningHistory.__records)}catch(hErr){console.error(hErr)}if(!persist())throw Error('storage failed');toast(`${unique.length}問を追加しました。完全一致によるスキップ：${skipped}問`)}catch(err){toast(err.message==='storage failed'?'保存容量不足で読み込めませんでした。既存データをバックアップしてください。':'JSONファイルを読み込めませんでした。LeArBOのバックアップJSONを選んでください。')}finally{input.value=''}};r.onerror=()=>{toast('ファイルを読み取れませんでした');input.value=''};r.readAsText(f)}
 // Cloud sync: each Firebase UID owns a separate document.
 const FB_CONFIG_KEY='wakeSolveFirebaseConfig_v1';
 // Built-in Firebase project config: users do not need to enter this manually.
@@ -1159,7 +1159,7 @@ async function initCloud(showMessage=false){
         if(user){
           showView('home');cloudStatus('ログイン状態を確認しました。クラウドデータを読み込んでいます…');
           const ref=fbDb.collection('users').doc(user.uid);
-          cloudUnsub=ref.onSnapshot(async snap=>{const myToken=++cloudSnapToken;
+          cloudUnsub=ref.onSnapshot(async snap=>{const myToken=++cloudSnapToken;await imgReady;
             if(!snap.exists){cloudReady=true;cloudSave(true);cloudStatus('ログイン中 · 初回データをクラウドに保存しました。');return}
             const data=snap.data();
             if(data.saveId&&data.saveId===cloudLastSaveId&&cloudReady){cloudKnown={q:Number(data.qChunks)||0,t:Number(data.tChunks)||0};return}
@@ -1186,7 +1186,7 @@ async function initCloud(showMessage=false){
             deletedQuestions=mergeTrashForSync(localTrash,remoteTrashList,questions);
             mergeQuestionProgress(localQuestions,questions,remoteHistory);const spChanged=mergeStudyPlus(data.studyPlus);
             const mergedNeedsSave=JSON.stringify(questions)!==oldQuestionsJson || JSON.stringify(deletedQuestions)!==oldTrashJson || JSON.stringify(learningHistory)!==oldHistoryJson || JSON.stringify(sharedSubscriptions)!==oldSubsJson || spChanged;
-            try{localStorage.setItem(KEY,JSON.stringify(questions));localStorage.setItem(TRASH_KEY,JSON.stringify(deletedQuestions))}catch(e){}
+            try{localStorage.setItem(KEY,imgSerialize(questions));localStorage.setItem(TRASH_KEY,imgSerialize(deletedQuestions))}catch(e){}
             const removedDuplicates=deduplicateExistingAnswers();renderAll();applyingCloud=false;cloudReady=true;achSoon();
             // Persist the union so a stale cloud snapshot cannot delete local-only
             // questions or roll back a newer local edit/progress record.
@@ -1213,6 +1213,7 @@ function cloudChunk(list){const out=[];let cur=[],size=0;for(const item of (Arra
 async function cloudReadChunks(userRef,prefix,count){const snaps=await Promise.all(Array.from({length:count},(_,i)=>userRef.collection('chunks').doc(prefix+'_'+i).get()));const out=[];snaps.forEach(s=>{if(s.exists&&Array.isArray(s.data().items))out.push(...s.data().items)});return out}
 function cloudHistoryForSave(){const h=cloudClone(learningHistory)||{};let recs=Array.isArray(h.__records)?h.__records:[];while(recs.length>20&&cloudBytes(JSON.stringify(h))>CLOUD_MAIN_BYTES){recs=recs.slice(Math.ceil(recs.length/2));h.__records=recs}return h}
 async function cloudWriteAll(){
+ await imgReady;
  if(!cloudUser||!fbDb)throw Error('クラウドに接続されていません');
  const userRef=fbDb.collection('users').doc(cloudUser.uid),col=userRef.collection('chunks');
  const qc=cloudChunk(questions),tc=cloudChunk(deletedQuestions);
@@ -2287,21 +2288,114 @@ function choicesFoldHtml(q){
 }
 document.addEventListener('toggle',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('choices-fold')){const id=t.dataset.qid;if(t.open)openChoiceIds.add(id);else openChoiceIds.delete(id)}},true);
 
-/* ---------- 保存容量の確認と画像の圧縮 ---------- */
-const QUOTA_CHARS=5000000; // 目安（ブラウザにより異なる）
-function storageReport(){
- const rows=[];let total=0;
- try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i),n=(k.length+(localStorage.getItem(k)||'').length);rows.push([k,n]);total+=n}}catch(e){}
- rows.sort((a,b)=>b[1]-a[1]);return {rows,total};
+/* ===== 画像の保存先：IndexedDB ===== */
+/* 画像データは問題データ（localStorage）から切り離し、IndexedDBに保存します。
+   書き込みの完了を確認できるまでは、元の場所（localStorage）にも残します。 */
+var IMG_KEYS=['questionImages','explanationImages'];
+var imgDb=null,imgHave=new Set(),imgPending=new Set(),imgProms=new Set(),imgFailed=new Set(),imgRefMap=new WeakMap(),imgHydrated=false,imgMissing=0,imgFlushTimer=null,imgReadyResolve=null;
+var imgReady=new Promise(function(r){imgReadyResolve=r});
+function imgOpen(){return new Promise(function(res){try{if(!window.indexedDB){res(null);return}var r=indexedDB.open('wakeSolveImages_v1',1);r.onupgradeneeded=function(){try{r.result.createObjectStore('images')}catch(e){}};r.onsuccess=function(){res(r.result)};r.onerror=function(){res(null)};r.onblocked=function(){res(null)}}catch(e){res(null)}})}
+function imgReq(mode,fn){return new Promise(function(res,rej){var tx,out;try{tx=imgDb.transaction('images',mode);out=fn(tx.objectStore('images'))}catch(e){rej(e);return}tx.oncomplete=function(){res(out&&'result' in out?out.result:undefined)};tx.onerror=function(){rej(tx.error)};tx.onabort=function(){rej(tx.error||new Error('abort'))}})}
+function imgGetMany(refs){return new Promise(function(res,rej){var got=new Map(),tx;try{tx=imgDb.transaction('images','readonly');var st=tx.objectStore('images');refs.forEach(function(k){var r=st.get(k);r.onsuccess=function(){got.set(k,r.result)}})}catch(e){rej(e);return}tx.oncomplete=function(){res(got)};tx.onerror=function(){rej(tx.error)};tx.onabort=function(){rej(tx.error||new Error('abort'))}})}
+function imgRefOf(s){var h1=0xdeadbeef,h2=0x41c6ce57;for(var i=0;i<s.length;i++){var c=s.charCodeAt(i);h1=Math.imul(h1^c,2654435761);h2=Math.imul(h2^c,1597334677)}h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);return 'i'+(4294967296*(2097151&h2)+(h1>>>0)).toString(36)+'_'+s.length.toString(36)}
+function imgIdle(){return (async function(){while(imgProms.size)await Promise.all(Array.from(imgProms))})()}
+function imgQueuePut(ref,data){
+ if(!imgDb||imgHave.has(ref)||imgPending.has(ref)||imgFailed.has(ref))return;
+ imgPending.add(ref);
+ var p=imgReq('readwrite',function(st){return st.put(data,ref)}).then(function(){imgHave.add(ref)}).catch(function(e){imgFailed.add(ref);console.warn('IndexedDBへの保存に失敗：',e)}).then(function(){imgPending.delete(ref);imgProms.delete(p);imgFlushSoon()});
+ imgProms.add(p);
 }
+function imgStripList(list,pure){
+ return list.map(function(im){
+  if(!im||typeof im!=='object'||typeof im.data!=='string'||!im.data)return im;
+  var ref=imgRefMap.get(im);if(!ref){ref=imgRefOf(im.data);imgRefMap.set(im,ref)}
+  if(!pure)imgQueuePut(ref,im.data);
+  if(!imgHave.has(ref))return im; // IndexedDBへの保存を確認できるまでは、元の場所にも残す
+  return {name:im.name,ref:ref};
+ });
+}
+function imgStripQ(q,pure){
+ if(!q||typeof q!=='object')return q;
+ var c=q;
+ IMG_KEYS.forEach(function(k){var a=q[k];if(Array.isArray(a)&&a.length){if(c===q)c=Object.assign({},q);c[k]=imgStripList(a,pure)}});
+ return c;
+}
+function imgSerialize(arr,pure){if(!imgDb)return JSON.stringify(arr);return JSON.stringify(arr.map(function(q){return imgStripQ(q,pure)}))}
+function persistQuiet(){ // 画像の保存確認後に、問題データだけを書き直す。空のデータで、保存済みのデータを上書きしない
+ [[KEY,questions],[TRASH_KEY,deletedQuestions]].forEach(function(p){try{if(!p[1].length){var cur=localStorage.getItem(p[0]);if(cur&&cur.length>2)return}localStorage.setItem(p[0],imgSerialize(p[1]))}catch(e){}});
+}
+function imgHasInline(){return [].concat(questions,deletedQuestions).some(function(q){return IMG_KEYS.some(function(k){var a=q&&q[k];return Array.isArray(a)&&a.some(function(im){return im&&typeof im.data==='string'&&im.data})})})}
+function imgFlushSoon(){
+ if(!imgDb)return;clearTimeout(imgFlushTimer);
+ imgFlushTimer=setTimeout(async function(){try{imgSerialize(questions);imgSerialize(deletedQuestions);await imgIdle();persistQuiet()}catch(e){console.warn(e)}},300);
+}
+async function imgHydrateAll(){
+ var need=new Set();
+ [].concat(questions,deletedQuestions).forEach(function(q){IMG_KEYS.forEach(function(k){var a=q&&q[k];if(Array.isArray(a))a.forEach(function(im){if(im&&typeof im==='object'&&im.ref&&!im.data)need.add(im)})})});
+ if(!need.size)return;
+ var refs=Array.from(new Set(Array.from(need).map(function(i){return i.ref}))),got=await imgGetMany(refs);
+ need.forEach(function(im){var d=got.get(im.ref);if(typeof d==='string'){imgRefMap.set(im,im.ref);im.data=d;delete im.ref}else imgMissing++});
+}
+async function imgGC(){ // どの問題からも使われていない画像をIndexedDBから消す
+ if(!imgDb||!imgHydrated)return 0;
+ var keep=new Set();
+ [].concat(questions,deletedQuestions).forEach(function(q){IMG_KEYS.forEach(function(k){var a=q&&q[k];if(Array.isArray(a))a.forEach(function(im){if(!im)return;if(im.ref)keep.add(im.ref);else if(typeof im.data==='string'&&im.data){keep.add(imgRefMap.get(im)||imgRefOf(im.data))}})})});
+ var keys=await imgReq('readonly',function(st){return st.getAllKeys()}),del=keys.filter(function(k){return !keep.has(k)});
+ if(del.length){await imgReq('readwrite',function(st){del.forEach(function(k){st.delete(k)});return null});del.forEach(function(k){imgHave.delete(k)})}
+ return del.length;
+}
+async function imgStart(){
+ try{
+  imgDb=await imgOpen();
+  if(imgDb){
+   imgDb.onversionchange=function(){try{imgDb.close()}catch(e){}imgDb=null};
+   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist()}catch(e){}
+   var keys=await imgReq('readonly',function(st){return st.getAllKeys()});keys.forEach(function(k){imgHave.add(k)});
+   await imgHydrateAll();
+  }
+ }catch(e){console.warn('画像の読み込みに失敗：',e)}
+ finally{imgHydrated=true;imgReadyResolve()}
+ try{renderAll();if(imgDb&&imgHasInline())imgFlushSoon();if(currentView==='more')renderMore()}catch(e){console.warn(e)}
+}
+function imgBytes(){var n=0,b=0;[].concat(questions,deletedQuestions).forEach(function(q){IMG_KEYS.forEach(function(k){var a=q&&q[k];if(Array.isArray(a))a.forEach(function(im){if(im&&typeof im.data==='string'&&im.data){n++;b+=Math.round(im.data.length*0.75)}})})});return {n:n,bytes:b}}
+function imgNotReady(){if(imgHydrated)return false;toast('画像を読み込み中です。数秒待ってから、もう一度押してください');return true}
+
+/* ---------- 保存容量の確認と画像の圧縮 ---------- */
 function fmtK(n){return n>=1e6?(n/1e6).toFixed(2)+'M文字':Math.round(n/1000)+'K文字'}
-function storageSummary(){const r=storageReport();return `保存容量：${fmtK(r.total)}／約${fmtK(QUOTA_CHARS)}（目安）`}
-const KEY_LABELS={wakeSolveQuestions_v05:'問題',wakeSolveTrash_v1:'削除した問題',wakeSolveLearningHistory_v1:'解答履歴・学習記録',wakeSolveStudyPlus_v1:'連続学習・試験日'};
-function renderStorageInfo(){
+function fmtMB(b){return b>=1048576?(b/1048576).toFixed(1)+'MB':Math.max(1,Math.round(b/1024))+'KB'}
+function storageTotal(){let t=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);t+=k.length+(localStorage.getItem(k)||'').length}}catch(e){}return t}
+function probeFreeChars(){ // この端末で、あと何文字保存できるかを実際に書き込んで測る
+ const K='__wsProbe';let lo=0,hi=6000000;
+ try{
+  while(hi-lo>20000){const mid=Math.floor((lo+hi)/2);let ok=true;try{localStorage.setItem(K,'a'.repeat(mid))}catch(e){ok=false}if(ok)lo=mid;else hi=mid}
+ }finally{try{localStorage.removeItem(K)}catch(e){}}
+ return lo;
+}
+function neededChars(){ // いま localStorage に保存したい問題データの大きさ（IndexedDB に移した画像は含まない）
+ try{return imgSerialize(questions,true).length+imgSerialize(deletedQuestions,true).length}catch(e){return 0}
+}
+function storageSummary(){
+ const used=storageTotal(),free=probeFreeChars();
+ return `問題データの保存上限：約${fmtK(used+free)}／保存したい問題データ：${fmtK(neededChars())}`;
+}
+async function renderStorageInfo(){
  const el=document.getElementById('storageInfo');if(!el)return;
- const r=storageReport(),pct=Math.min(100,Math.round(r.total/QUOTA_CHARS*100));
- let img=0;[...questions,...deletedQuestions].forEach(q=>{[...(q.questionImages||[]),...(q.explanationImages||[])].forEach(x=>{img+=(x&&x.data?x.data.length:0)})});
- el.innerHTML=`<div class="muted" style="margin-bottom:6px">合計 ${fmtK(r.total)}（目安の${pct}%）　うち問題内の画像 ${fmtK(img)}</div><div class="sp-bar" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><div style="margin-top:8px">${r.rows.slice(0,5).map(([k,n])=>`<div class="muted">${esc(KEY_LABELS[k]||k)}：${fmtK(n)}</div>`).join('')}</div>`;
+ const used=storageTotal(),free=probeFreeChars(),limit=used+free,need=neededChars();
+ let stored=0;try{stored=(localStorage.getItem(KEY)||'').length+(localStorage.getItem(TRASH_KEY)||'').length}catch(e){}
+ const others=Math.max(0,used-stored),over=need+others-limit,pct=Math.min(100,Math.round((need+others)/limit*100)),im=imgBytes();
+ let est=null;try{if(navigator.storage&&navigator.storage.estimate)est=await navigator.storage.estimate()}catch(e){}
+ let html='';
+ if(imgDb){
+  html+=`<div class="muted"><strong>画像（IndexedDB）</strong>：${im.n}枚　約${fmtMB(im.bytes)}</div>`;
+  if(est&&est.quota)html+=`<div class="muted">このサイトの使用量（ブラウザの見積もり）：${fmtMB(est.usage||0)}／${fmtMB(est.quota)}</div>`;
+  html+=`<div class="muted" style="margin-top:8px"><strong>問題データ・記録（localStorage）</strong>：${fmtK(need+others)}／上限の実測 ${fmtK(limit)}</div><div class="sp-bar" style="margin:6px 0" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><div class="${over>0?'note':'muted'}">${over>0?`問題データが上限を ${fmtK(over)} 超えています。バックアップを書き出し、不要な問題を整理してください。`:'画像を除いた問題データは、上限の範囲内です。'}</div>`;
+  if(imgFailed.size)html+=`<div class="note" style="margin-top:8px">${imgFailed.size}枚の画像をIndexedDBに保存できなかったため、問題データ側に残しています（データは失われていません）。ブラウザの保存設定や空き容量を確認してください。</div>`;
+  if(imgPending.size)html+=`<div class="muted">画像を保存しています…（${imgPending.size}枚）</div>`;
+  if(imgMissing>0)html+=`<div class="note" style="margin-top:8px">${imgMissing}枚の画像が、この端末のIndexedDBに見つかりません（ブラウザのデータ削除など）。バックアップまたはクラウドから復元できる場合があります。</div>`;
+ }else{
+  html+=`<div class="note">この端末・ブラウザではIndexedDBを使えないため、画像も問題データと同じ場所に保存しています。</div><div class="muted" style="margin-top:8px">保存したい問題データ（画像を含む）：<strong>${fmtK(need)}</strong>（ほかのデータ ${fmtK(others)}）／上限の実測 ${fmtK(limit)}</div><div class="sp-bar" style="margin:6px 0" role="progressbar" aria-valuenow="${pct}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pct}%"></i></div><div class="${over>0?'note':'muted'}">${over>0?`上限を ${fmtK(over)} 超えています。画像を縮小するか、画像つきの問題を減らす必要があります。`:'上限の範囲内です。'}</div><div class="muted">画像の合計：${im.n}枚　約${fmtMB(im.bytes)}</div>`;
+ }
+ el.innerHTML=html;
 }
 function shrinkDataUrl(data,maxDim,q){
  return new Promise(resolve=>{
@@ -2310,17 +2404,20 @@ function shrinkDataUrl(data,maxDim,q){
   im.src=data;
  });
 }
-async function shrinkAllImages(){
- const btn=document.getElementById('shrinkBtn');if(btn){btn.disabled=true;btn.textContent='圧縮中…'}
- const before=storageReport().total;let count=0;
- const all=[...questions,...deletedQuestions];
- for(const q of all){for(const key of ['questionImages','explanationImages']){const arr=Array.isArray(q[key])?q[key]:[];for(const im of arr){if(im&&typeof im.data==='string'&&im.data.startsWith('data:image')&&im.data.length>60000){const n=await shrinkDataUrl(im.data,800,.5);if(n.length<im.data.length){im.data=n;count++}}}}}
+async function shrinkAllImages(strong){
+ if(imgNotReady())return;
+ const btn=document.getElementById('shrinkBtn'),btn2=document.getElementById('shrinkBtn2');[btn,btn2].forEach(b=>{if(b)b.disabled=true});
+ const before=imgBytes().bytes;let count=0;
+ const dim=strong?560:760,qual=strong?.4:.5;
+ for(const q of [...questions,...deletedQuestions]){for(const key of IMG_KEYS){const arr=Array.isArray(q[key])?q[key]:[];for(const im of arr){if(im&&typeof im.data==='string'&&im.data.startsWith('data:image')&&im.data.length>8000){const n=await shrinkDataUrl(im.data,dim,qual);if(n.length<im.data.length){im.data=n;imgRefMap.delete(im);count++}}}}}
  saveTrash();const ok=persist();
- const after=storageReport().total;
- toast(ok?`${count}枚の画像を圧縮しました（${fmtK(before)} → ${fmtK(after)}）`:'圧縮しましたが保存できませんでした。先にバックアップを書き出してください');
- if(btn){btn.disabled=false;btn.textContent='画像を小さくして容量を空ける'}
+ let removed=0;try{await imgIdle();removed=await imgGC();persistQuiet()}catch(e){console.warn(e)}
+ const after=imgBytes().bytes;
+ toast(ok?`${count}枚の画像を縮小しました（${fmtMB(before)} → ${fmtMB(after)}）${removed?`。古い画像${removed}枚を整理しました`:''}`:`${count}枚の画像を縮小しましたが、問題データを保存できませんでした。先にバックアップを書き出してください`);
+ [btn,btn2].forEach(b=>{if(b)b.disabled=false});
  renderStorageInfo();
 }
+imgStart();
 </script>
 <div id="thinkingTimerPause" class="timer-pause-overlay" aria-hidden="true" role="dialog" aria-modal="true" aria-label="タイマー停止中"><div class="timer-pause-card"><h2>停止中</h2><p>思考問題のタイマーを一時停止しています。</p><button type="button" class="btn primary" onclick="resumeThinkingTimer()">再開</button></div></div>
 <div id="imageLightbox" class="image-lightbox" aria-hidden="true" role="dialog" aria-label="画像の拡大表示">
