@@ -287,7 +287,9 @@ html[data-theme=dark] .num-row input{background:#111b16;border-color:#364a3f}
 .ach-item{display:flex;gap:12px;align-items:flex-start;padding:13px 16px;border-top:1px solid var(--line)}
 .ach-item:first-child{border-top:0}
 .ach-badge{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--muted);font-weight:800;border:1px solid var(--line)}
-.ach-item.on .ach-badge{background:var(--gold);color:#fff;border-color:var(--gold)}
+.ach-item.on .ach-badge{background:var(--lvc,var(--gold));color:#fff;border-color:var(--lvc,var(--gold))}
+.ach-lv{display:inline-block;font-size:10px;font-weight:800;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px;color:var(--lvc);border:1px solid var(--lvc)}
+.ach-item.on .ach-lv{background:var(--lvc);color:#fff}
 .ach-main{min-width:0;flex:1}
 .ach-main strong{display:block}
 .ach-item:not(.on) .ach-main strong{color:var(--muted)}
@@ -295,8 +297,8 @@ html[data-theme=dark] .num-row input{background:#111b16;border-color:#364a3f}
 .ach-prog{display:flex;align-items:center;gap:8px;margin-top:6px}
 .ach-prog .sp-bar{flex:1}
 .ach-prog span{font-size:11px;color:var(--muted);white-space:nowrap}
-.ach-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--navh,72px) + 70px);z-index:61;background:#172d21;color:#fff;border-left:4px solid var(--gold);border-radius:12px;padding:11px 16px;box-shadow:0 8px 25px #0003;display:flex;flex-direction:column;gap:2px;max-width:90vw;font-size:14px;font-weight:700}
-.ach-toast b{font-size:11px;color:#f0c870;letter-spacing:.04em}
+.ach-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--navh,72px) + 70px);z-index:61;background:#172d21;color:#fff;border-left:5px solid var(--lvc,var(--gold));border-radius:12px;padding:11px 16px;box-shadow:0 8px 25px #0003;display:flex;flex-direction:column;gap:2px;max-width:90vw;font-size:14px;font-weight:700}
+.ach-toast b{font-size:11px;color:var(--lvc,#f0c870);filter:brightness(1.35);letter-spacing:.04em}
 .ach-toast.hidden{display:none}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
 .set-row:first-child{border-top:0}
@@ -389,7 +391,7 @@ function spCanon(v){if(Array.isArray(v))return '['+v.map(spCanon).join(',')+']';
 
 function spNormalize(x){
  x=x&&typeof x==='object'?x:{};
- const sp={examDate:'',examName:'',examUpdatedAt:String(x.examUpdatedAt||''),days:{},ok:{},srs:{},time:{},last:{},seeded:!!x.seeded,ach:{},achSeeded:!!x.achSeeded};
+ const sp={examDate:'',examName:'',examUpdatedAt:String(x.examUpdatedAt||''),days:{},ok:{},srs:{},time:{},last:{},seeded:!!x.seeded,ach:{},achSeeded:!!x.achSeeded,timePast:Math.max(0,Math.min(1e9,Math.floor(Number(x.timePast))||0))};
  if(spParse(x.examDate)){sp.examDate=x.examDate;sp.examName=String(x.examName||'').slice(0,30)}
  if(x.days&&typeof x.days==='object')for(const [k,v] of Object.entries(x.days)){const n=Math.floor(Number(v));if(spParse(k)&&n>0)sp.days[k]=n}
  if(x.ok&&typeof x.ok==='object')for(const [k,v] of Object.entries(x.ok)){const n=Math.floor(Number(v));if(spParse(k)&&n>=0&&sp.days[k])sp.ok[k]=Math.min(n,sp.days[k])}
@@ -404,7 +406,7 @@ function spNormalize(x){
  }
  return sp;
 }
-function spPruneDays(sp){const keys=Object.keys(sp.days).sort();while(keys.length>400)delete sp.days[keys.shift()];if(sp.ok)for(const k of Object.keys(sp.ok))if(!(k in sp.days))delete sp.ok[k];if(sp.time){const tk=Object.keys(sp.time).sort();while(tk.length>400)delete sp.time[tk.shift()]}}
+function spPruneDays(sp){const keys=Object.keys(sp.days).sort();while(keys.length>400)delete sp.days[keys.shift()];if(sp.ok)for(const k of Object.keys(sp.ok))if(!(k in sp.days))delete sp.ok[k];if(sp.time){const tk=Object.keys(sp.time).sort();while(tk.length>400){const k=tk.shift();sp.timePast=(sp.timePast||0)+Object.values(sp.time[k]||{}).reduce((a,c)=>a+(c&&c.s||0),0);delete sp.time[k]}}}
 function spSaveLocal(){try{localStorage.setItem(SP_KEY,JSON.stringify(studyPlus))}catch(e){}}
 function spSave(){spSaveLocal();if(cloudUser&&!applyingCloud)cloudSave();achSoon()}
 
@@ -437,6 +439,7 @@ function mergeStudyPlus(remoteRaw){
  m.seeded=!!(studyPlus.seeded||r.seeded);
  for(const [k,v] of Object.entries(r.ach||{}))if(!m.ach[k]||v<m.ach[k])m.ach[k]=v;
  m.achSeeded=!!(m.achSeeded||r.achSeeded);
+ m.timePast=Math.max(m.timePast||0,r.timePast||0);
  spPruneDays(m);
  const needsSave=spCanon(m)!==spCanon(r);
  studyPlus=m;spSaveLocal();
@@ -522,7 +525,7 @@ achAdd('early','streak','早起き学習','午前4時〜6時に1問解く（そ�
 [[10,'はじめの10問'],[100,'100問達成'],[500,'500問達成'],[1000,'1,000問達成'],[5000,'5,000問達成']].forEach(([n,nm])=>achAdd('ans'+n,'stack',nm,`累計${n.toLocaleString()}問に回答する`,s=>s.total>=n,s=>[s.total,n]));
 achAdd('day50','stack','1日50問','1日に50問解く',s=>s.maxDay>=50,s=>[s.maxDay,50]);
 [10,100,500].forEach(n=>achAdd('reg'+n,'stack',`問題を${n}問登録`,`自分で${n}問を登録する（共有問題集は数えません）`,s=>s.own>=n,s=>[s.own,n]));
-[[10,'10時間の積み重ね'],[100,'100時間の積み重ね']].forEach(([h,nm])=>achAdd('time'+h,'stack',nm,`勉強タイマーの累計が${h}時間に達する`,s=>s.timeSec>=h*3600,s=>[s.timeSec,h*3600],(c,t)=>`${(c/3600).toFixed(1)} / ${t/3600}時間`));
+[[10,'10時間の積み重ね'],[100,'100時間の積み重ね'],[500,'500時間の積み重ね'],[1000,'1,000時間の積み重ね']].forEach(([h,nm])=>achAdd('time'+h,'stack',nm,`勉強タイマーの累計が${h}時間に達する`,s=>s.timeSec>=h*3600,s=>[s.timeSec,h*3600],(c,t)=>`${(c/3600).toFixed(1)} / ${t/3600}時間`));
 [[1,'はじめての習得'],[10,'10問を習得'],[50,'50問を習得']].forEach(([n,nm])=>achAdd('mastered'+n,'mastery',nm,`復習を最後までやり切って習得済みにした問題が${n}問になる`,s=>s.mastered>=n,s=>[s.mastered,n]));
 achAdd('recover','mastery','苦手を克服','正答率60%未満だった問題が、60%以上に回復する（その場で解除）');
 achAdd('perfect5','mastery','全問正解','5問以上の演習を、全問正解で終える（その場で解除）');
@@ -535,6 +538,13 @@ achAdd('share','use','共有デビュー','友人の問題集を追加する（�
 achAdd('backup','use','バックアップ作成','その他 → データで、バックアップを作る',s=>s.backup);
 achAdd('later','use','後で見るを使う','問題を「後で見る」に入れる',s=>s.flagged);
 
+const ACH_LV_NAME=['','ブロンズ','シルバー','ゴールド','プラチナ','ダイヤ'];
+const ACH_LV_COLOR=['','#b0703a','#8794a0','#d49a14','#22a595','#7c4ddb'];
+const ACH_LV={streak3:1,streak7:2,streak30:3,streak100:5,goal1:1,goal7:3,early:1,
+ ans10:1,ans100:2,ans500:3,ans1000:4,ans5000:5,day50:3,reg10:1,reg100:2,reg500:4,
+ time10:2,time100:3,time500:4,time1000:5,mastered1:1,mastered10:3,mastered50:4,recover:2,perfect5:2,
+ subj3:1,subj5:2,subj10:3,kinds7:3,thinkrev:2,image:1,exam:1,share:1,backup:1,later:1};
+ACH.forEach(a=>{a.lv=ACH_LV[a.id]||1});
 function achKindOf(q){const k=qKind(q);if(k!=='plain')return k;return parseTags(q&&q.unit||'').includes('記述式')?'essay':'plain'}
 function achStats(){
  const sp=studyPlus,days=sp.days||{},qs=Array.isArray(questions)?questions:[];
@@ -543,7 +553,7 @@ function achStats(){
  const att=qs.filter(q=>q&&(Number(q.attempts)>0||q.hasBeenAttempted));
  const subj=new Set(Object.keys(sp.last||{}));for(const q of att)if(q.subject)subj.add(q.subject);
  const kinds=new Set(att.map(achKindOf));
- const goal=Number(appSettings.goalMin)||0,goalDays=[];let timeSec=0;
+ const goal=Number(appSettings.goalMin)||0,goalDays=[];let timeSec=Number(sp.timePast)||0;
  for(const d of Object.keys(sp.time||{})){const t=timeDayTotal(d);timeSec+=t;if(goal>0&&t>=goal*60)goalDays.push(d)}
  goalDays.sort();let goalRun=0,run=0,prev=null;for(const d of goalDays){run=(prev&&spDiffDays(prev,d)===1)?run+1:1;if(run>goalRun)goalRun=run;prev=d}
  const own=qs.filter(q=>q&&!q._sharedBookId);
@@ -582,16 +592,17 @@ function achOnResult(q,ok,pa,pc){
 function achOnQuizEnd(qz){try{const r=(qz&&qz.results)||[];if(r.length>=5&&r.every(x=>x&&x.status==='correct'))achUnlock('perfect5')}catch(e){}}
 const achQueue=[];let achShowing=false;
 function achNotify(ids,seed){
- if(seed||ids.length>3){setTimeout(()=>toast(`アチーブメントを${ids.length}個解除しました（その他 → アチーブメント）`),seed?1200:0);return}
- for(const id of ids){const a=ACH.find(x=>x.id===id);if(a)achQueue.push(a)}
- achPump();
+ const list=ids.map(id=>ACH.find(x=>x.id===id)).filter(Boolean).sort((a,b)=>a.lv-b.lv); // 低いレベル→高いレベルの順に見せる
+ list.forEach(a=>achQueue.push(a));
+ if(seed)setTimeout(achPump,1200);else achPump();
 }
 function achPump(){
  if(achShowing||!achQueue.length)return;
  const el=document.getElementById('achToast');if(!el)return;
- const a=achQueue.shift();achShowing=true;
- el.innerHTML=`<b>アチーブメント解除</b><span>${esc(a.name)}</span>`;el.classList.remove('hidden');
- setTimeout(()=>{el.classList.add('hidden');setTimeout(()=>{achShowing=false;achPump()},250)},3200);
+ const a=achQueue.shift(),many=achQueue.length>=3;achShowing=true;
+ el.style.setProperty('--lvc',ACH_LV_COLOR[a.lv]);
+ el.innerHTML=`<b>アチーブメント解除 · ${ACH_LV_NAME[a.lv]}</b><span>${esc(a.name)}</span>`;el.classList.remove('hidden');
+ setTimeout(()=>{el.classList.add('hidden');setTimeout(()=>{achShowing=false;achPump()},200)},many?1700:3200);
 }
 function achSummary(){const d=ACH.filter(a=>studyPlus.ach&&studyPlus.ach[a.id]).length;return `${d} / ${ACH.length} 解除`}
 function renderAch(){
@@ -606,7 +617,7 @@ function renderAch(){
    if(at)sub=`<small>${esc(at.replace(/-/g,'/'))} に解除</small>`;
    else if(a.prog&&S){const [c0,t]=a.prog(S),c=Math.min(c0,t);sub=`<div class="ach-prog"><div class="sp-bar"><i style="width:${Math.round(c/t*100)}%"></i></div><span>${esc(a.fmt?a.fmt(c,t):c+' / '+t)}</span></div>`}
    else sub='';
-   return `<div class="ach-item${at?' on':''}"><div class="ach-badge" aria-hidden="true">${at?'★':'・'}</div><div class="ach-main"><strong>${esc(a.name)}${at?'':' <span class="muted" style="font-weight:500">（未解除）</span>'}</strong><small>${esc(a.desc)}</small>${sub}</div></div>`;
+   return `<div class="ach-item${at?' on':''}" style="--lvc:${ACH_LV_COLOR[a.lv]}"><div class="ach-badge" aria-hidden="true">${at?'★':'・'}</div><div class="ach-main"><strong>${esc(a.name)}<span class="ach-lv">${ACH_LV_NAME[a.lv]}</span>${at?'':' <span class="muted" style="font-weight:500">（未解除）</span>'}</strong><small>${esc(a.desc)}</small>${sub}</div></div>`;
   }).join('')+`</div></div>`;
  }
  el.innerHTML=h;
@@ -2216,11 +2227,32 @@ function renderTimerCard(){
  if(t&&!timerTick)timerTickStart();
 }
 if(timerRun())timerTickStart();
+/* ---------- LeArBO の使用時間（勉強時間に「LeArBO」の名前で加算） ----------
+   画面が表示されていて、直近3分以内に操作があるときだけ数える（放置・バックグラウンドは数えない）。
+   勉強タイマーの計測中は二重にならないよう数えない。保存先は勉強タイマーと同じ studyPlus.time。 */
+const APPUSE_SUBJ='LeArBO',APPUSE_IDLE_MS=180000;
+let appUseLast=Date.now(),appUseActive=Date.now(),appUsePending=0;
+function appUseTouch(){appUseActive=Date.now()}
+['pointerdown','keydown','touchstart','scroll','wheel'].forEach(ev=>window.addEventListener(ev,appUseTouch,{passive:true,capture:true}));
+function appUseTick(){
+ const now=Date.now(),dt=Math.min(now-appUseLast,10000);appUseLast=now; // スリープなどの長い空白は数えない
+ if(document.visibilityState!=='visible'||now-appUseActive>APPUSE_IDLE_MS||timerRun())return;
+ appUsePending+=dt/1000;
+}
+function appUseFlush(cloud){
+ const secs=Math.floor(appUsePending);if(secs<1)return;appUsePending-=secs;
+ try{timeAdd(spToday(),APPUSE_SUBJ,secs);spPruneDays(studyPlus);if(cloud)spSave();else spSaveLocal()}catch(e){console.warn('app use time failed',e)}
+}
+setInterval(appUseTick,5000);
+setInterval(()=>appUseFlush(false),30000);
+setInterval(()=>appUseFlush(true),300000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){appUseTick();appUseFlush(true)}else{appUseLast=Date.now()}});
+window.addEventListener('pagehide',()=>{appUseTick();appUseFlush(true)});
 function timePanelHtml(R){
  const today=spToday(),days=[];
  for(let i=R-1;i>=0;i--){const d=spAddDays(today,-i);days.push({d,sec:timeDayTotal(d)})}
  const total=days.reduce((s,x)=>s+x.sec,0);
- if(!total)return '<div class="panel"><h3>勉強時間</h3><p>ホームの「勉強タイマー」で計ると、日ごとの時間と科目別の内訳がここに出ます。</p></div>';
+ if(!total)return '<div class="panel"><h3>勉強時間</h3><p>ホームの「勉強タイマー」で計るか、LeArBOを開いて使うと、日ごとの時間と科目別の内訳がここに出ます（LeArBOを使っていた時間は「LeArBO」として加算されます）。</p></div>';
  const goal=appSettings.goalMin||0,W=700,H=200,pl=38,pr=12,pt=14,pb=26,iw=W-pl-pr,ih=H-pt-pb,bw=iw/R;
  const maxH=Math.max(1,Math.ceil(Math.max(...days.map(x=>x.sec),goal*60)/3600)),y=h=>pt+ih-(h/maxH)*ih;
  let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="日ごとの勉強時間">`;
