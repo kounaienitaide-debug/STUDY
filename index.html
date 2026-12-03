@@ -288,6 +288,7 @@ html[data-theme=dark] .num-row input{background:#111b16;border-color:#364a3f}
 .ach-item:first-child{border-top:0}
 .ach-badge{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--bg);color:var(--muted);font-weight:800;border:1px solid var(--line)}
 .ach-item.on .ach-badge{background:var(--lvc,var(--gold));color:#fff;border-color:var(--lvc,var(--gold))}
+.ach-cnt{font-size:12px;font-weight:800;color:var(--lvc);margin-left:6px}
 .ach-lv{display:inline-block;font-size:10px;font-weight:800;border-radius:99px;padding:1px 8px;margin-left:6px;vertical-align:2px;color:var(--lvc);border:1px solid var(--lvc)}
 .ach-item.on .ach-lv{background:var(--lvc);color:#fff}
 .ach-main{min-width:0;flex:1}
@@ -391,13 +392,15 @@ function spCanon(v){if(Array.isArray(v))return '['+v.map(spCanon).join(',')+']';
 
 function spNormalize(x){
  x=x&&typeof x==='object'?x:{};
- const sp={examDate:'',examName:'',examUpdatedAt:String(x.examUpdatedAt||''),days:{},ok:{},srs:{},time:{},last:{},seeded:!!x.seeded,ach:{},achSeeded:!!x.achSeeded,timePast:Math.max(0,Math.min(1e9,Math.floor(Number(x.timePast))||0))};
+ const sp={examDate:'',examName:'',examUpdatedAt:String(x.examUpdatedAt||''),days:{},ok:{},srs:{},time:{},last:{},seeded:!!x.seeded,ach:{},achCnt:{},achLast:{},achSeeded:!!x.achSeeded,timePast:Math.max(0,Math.min(1e9,Math.floor(Number(x.timePast))||0))};
  if(spParse(x.examDate)){sp.examDate=x.examDate;sp.examName=String(x.examName||'').slice(0,30)}
  if(x.days&&typeof x.days==='object')for(const [k,v] of Object.entries(x.days)){const n=Math.floor(Number(v));if(spParse(k)&&n>0)sp.days[k]=n}
  if(x.ok&&typeof x.ok==='object')for(const [k,v] of Object.entries(x.ok)){const n=Math.floor(Number(v));if(spParse(k)&&n>=0&&sp.days[k])sp.ok[k]=Math.min(n,sp.days[k])}
  if(x.time&&typeof x.time==='object')for(const [d,subs] of Object.entries(x.time)){if(!spParse(d)||!subs||typeof subs!=='object')continue;for(const [sj,c] of Object.entries(subs)){if(!c||typeof c!=='object')continue;const sec=Math.floor(Number(c.s)),u=Number(c.u)||0;if(!(sec>=0))continue;if(sec===0&&!u)continue;(sp.time[d]=sp.time[d]||{})[String(sj).slice(0,20)]={s:Math.min(sec,86400),u}}}
  if(x.last&&typeof x.last==='object')for(const [sj,d] of Object.entries(x.last)){if(spParse(d))sp.last[String(sj).slice(0,20)]=d}
  if(x.ach&&typeof x.ach==='object')for(const [k,v] of Object.entries(x.ach)){if(/^[a-z0-9_]{1,30}$/.test(k)&&typeof v==='string'&&spParse(v))sp.ach[k]=v}
+ if(x.achCnt&&typeof x.achCnt==='object')for(const [k,v] of Object.entries(x.achCnt)){const n=Math.floor(Number(v));if(/^[a-z0-9_]{1,30}$/.test(k)&&Number.isFinite(n)&&n>0)sp.achCnt[k]=Math.min(n,1000000)}
+ if(x.achLast&&typeof x.achLast==='object')for(const [k,v] of Object.entries(x.achLast)){if(/^[a-z0-9_]{1,30}$/.test(k)&&typeof v==='string'&&spParse(v))sp.achLast[k]=v}
  if(x.srs&&typeof x.srs==='object')for(const [id,e] of Object.entries(x.srs)){
   if(!e||typeof e!=='object')continue;
   const entry={box:Math.max(0,Math.floor(Number(e.box))||0),due:spParse(e.due)?e.due:'',at:String(e.at||'')};
@@ -439,6 +442,8 @@ function mergeStudyPlus(remoteRaw){
  m.seeded=!!(studyPlus.seeded||r.seeded);
  for(const [k,v] of Object.entries(r.ach||{}))if(!m.ach[k]||v<m.ach[k])m.ach[k]=v;
  m.achSeeded=!!(m.achSeeded||r.achSeeded);
+ for(const [k,v] of Object.entries(r.achCnt||{}))if(!(m.achCnt[k]>=v))m.achCnt[k]=v;
+ for(const [k,v] of Object.entries(r.achLast||{}))if(!m.achLast[k]||v>m.achLast[k])m.achLast[k]=v;
  m.timePast=Math.max(m.timePast||0,r.timePast||0);
  spPruneDays(m);
  const needsSave=spCanon(m)!==spCanon(r);
@@ -519,16 +524,16 @@ const ACH_CATS=[['streak','継続'],['stack','積み上げ'],['mastery','習得�
 const ACH=[];
 function achAdd(id,cat,name,desc,test,prog,fmt){ACH.push({id,cat,name,desc,test,prog,fmt,ev:!test})}
 [[3,'三日坊主を卒業'],[7,'1週間連続'],[30,'30日連続'],[100,'100日連続']].forEach(([n,nm])=>achAdd('streak'+n,'streak',nm,`${n}日連続で問題を解く`,s=>s.best>=n,s=>[s.best,n]));
-achAdd('goal1','streak','目標達成','1日の勉強時間の目標を達成する（その他 → 設定で目標を入力）',s=>s.goalDays>=1,s=>[s.goalDays,1]);
+achAdd('goal1','streak','目標達成','1日の勉強時間の目標を達成する（その他 → 設定で目標を入力）。達成した日数が回数になります',s=>s.goalDays>=1,s=>[s.goalDays,1]);
 achAdd('goal7','streak','目標を7日連続','勉強時間の目標を7日連続で達成する',s=>s.goalRun>=7,s=>[s.goalRun,7]);
-achAdd('early','streak','早起き学習','午前4時〜6時に1問解く（その場で解除）');
+achAdd('early','streak','早起き学習','午前4時〜6時に1問解く（その場で解除）。解いた日数が回数になります');
 [[10,'はじめの10問'],[100,'100問達成'],[500,'500問達成'],[1000,'1,000問達成'],[5000,'5,000問達成']].forEach(([n,nm])=>achAdd('ans'+n,'stack',nm,`累計${n.toLocaleString()}問に回答する`,s=>s.total>=n,s=>[s.total,n]));
-achAdd('day50','stack','1日50問','1日に50問解く',s=>s.maxDay>=50,s=>[s.maxDay,50]);
+achAdd('day50','stack','1日50問','1日に50問解く。50問以上解いた日数が回数になります',s=>s.maxDay>=50,s=>[s.maxDay,50]);
 [10,100,500].forEach(n=>achAdd('reg'+n,'stack',`問題を${n}問登録`,`自分で${n}問を登録する（共有問題集は数えません）`,s=>s.own>=n,s=>[s.own,n]));
 [[10,'10時間の積み重ね'],[100,'100時間の積み重ね'],[500,'500時間の積み重ね'],[1000,'1,000時間の積み重ね']].forEach(([h,nm])=>achAdd('time'+h,'stack',nm,`勉強タイマーの累計が${h}時間に達する`,s=>s.timeSec>=h*3600,s=>[s.timeSec,h*3600],(c,t)=>`${(c/3600).toFixed(1)} / ${t/3600}時間`));
 [[1,'はじめての習得'],[10,'10問を習得'],[50,'50問を習得']].forEach(([n,nm])=>achAdd('mastered'+n,'mastery',nm,`復習を最後までやり切って習得済みにした問題が${n}問になる`,s=>s.mastered>=n,s=>[s.mastered,n]));
-achAdd('recover','mastery','苦手を克服','正答率60%未満だった問題が、60%以上に回復する（その場で解除）');
-achAdd('perfect5','mastery','全問正解','5問以上の演習を、全問正解で終える（その場で解除）');
+achAdd('recover','mastery','苦手を克服','正答率60%未満だった問題が、60%以上に回復する（その場で解除）。回復した問題の数が回数になります');
+achAdd('perfect5','mastery','全問正解','5問以上の演習を、全問正解で終える（その場で解除）。達成した演習の回数が回数になります');
 [[3,'3科目に挑戦'],[5,'5科目に挑戦'],[10,'全10科目に挑戦']].forEach(([n,nm])=>achAdd('subj'+n,'range',nm,`${n}科目で問題を解く`,s=>s.subjects>=n,s=>[s.subjects,n]));
 achAdd('kinds7','range','全形式を体験','通常・記述式・選択式・穴埋め式・並び替え・○×・数値の7形式を1回ずつ解く',s=>s.kinds>=7,s=>[s.kinds,7]);
 achAdd('thinkrev','range','思考とリバーシブル','思考問題とリバーシブル問題を、それぞれ解く',s=>s.think&&s.rev,s=>[(s.think?1:0)+(s.rev?1:0),2]);
@@ -545,10 +550,12 @@ const ACH_LV={streak3:1,streak7:2,streak30:3,streak100:5,goal1:1,goal7:3,early:1
  time10:2,time100:3,time500:4,time1000:5,mastered1:1,mastered10:3,mastered50:4,recover:2,perfect5:2,
  subj3:1,subj5:2,subj10:3,kinds7:3,thinkrev:2,image:1,exam:1,share:1,backup:1,later:1};
 ACH.forEach(a=>{a.lv=ACH_LV[a.id]||1});
+const ACH_COUNT={goal1:s=>s.goalDays,day50:s=>s.days50,early:()=>(studyPlus.achCnt||{}).early,recover:()=>(studyPlus.achCnt||{}).recover,perfect5:()=>(studyPlus.achCnt||{}).perfect5};
+function achCountOf(a,S){const f=ACH_COUNT[a.id];if(!f)return 0;let n=0;try{n=Number(f(S))||0}catch(e){}return Math.max(1,Math.floor(n))}
 function achKindOf(q){const k=qKind(q);if(k!=='plain')return k;return parseTags(q&&q.unit||'').includes('記述式')?'essay':'plain'}
 function achStats(){
  const sp=studyPlus,days=sp.days||{},qs=Array.isArray(questions)?questions:[];
- let sumDays=0,maxDay=0;for(const v of Object.values(days)){sumDays+=v;if(v>maxDay)maxDay=v}
+ let sumDays=0,maxDay=0,days50=0;for(const v of Object.values(days)){sumDays+=v;if(v>maxDay)maxDay=v;if(v>=50)days50++}
  let sumAtt=0;for(const q of qs)sumAtt+=Number(q&&q.attempts)||0;
  const att=qs.filter(q=>q&&(Number(q.attempts)>0||q.hasBeenAttempted));
  const subj=new Set(Object.keys(sp.last||{}));for(const q of att)if(q.subject)subj.add(q.subject);
@@ -557,7 +564,7 @@ function achStats(){
  for(const d of Object.keys(sp.time||{})){const t=timeDayTotal(d);timeSec+=t;if(goal>0&&t>=goal*60)goalDays.push(d)}
  goalDays.sort();let goalRun=0,run=0,prev=null;for(const d of goalDays){run=(prev&&spDiffDays(prev,d)===1)?run+1:1;if(run>goalRun)goalRun=run;prev=d}
  const own=qs.filter(q=>q&&!q._sharedBookId);
- return {total:Math.max(sumDays,sumAtt),maxDay,best:spStreak().best,timeSec,goalDays:goalDays.length,goalRun,
+ return {total:Math.max(sumDays,sumAtt),maxDay,days50,best:spStreak().best,timeSec,goalDays:goalDays.length,goalRun,
   own:own.length,mastered:Object.values(sp.srs||{}).filter(e=>e&&e.done).length,subjects:subj.size,kinds:kinds.size,
   think:att.some(isThinkingQuestion),rev:att.some(isReversibleQuestion),
   image:own.some(q=>(q.questionImages||[]).length>0||(q.explanationImages||[]).length>0),
@@ -583,13 +590,22 @@ function achUnlock(id){
   achNotify([id],false);if(currentView==='ach')renderAch();
  }catch(e){console.warn('achievement unlock failed',e)}
 }
+function achBump(id){
+ try{
+  if(!studyPlus.achCnt)studyPlus.achCnt={};
+  studyPlus.achCnt[id]=Math.min(1000000,(studyPlus.achCnt[id]||0)+1);
+  if(studyPlus.ach&&studyPlus.ach[id]){spSaveLocal();if(cloudUser&&!applyingCloud)cloudSave();if(currentView==='ach')renderAch()}
+  else achUnlock(id);
+ }catch(e){console.warn('achievement count failed',e)}
+}
 function achOnResult(q,ok,pa,pc){
  try{
-  const h=new Date().getHours();if(h>=4&&h<6)achUnlock('early');
-  if(ok&&pa>=3&&pc/pa<0.6&&(pc+1)/(pa+1)>=0.6)achUnlock('recover');
+  const h=new Date().getHours();
+  if(h>=4&&h<6){if(!studyPlus.achLast)studyPlus.achLast={};const t=spToday();if(studyPlus.achLast.early!==t){studyPlus.achLast.early=t;achBump('early')}}
+  if(ok&&pa>=3&&pc/pa<0.6&&(pc+1)/(pa+1)>=0.6)achBump('recover');
  }catch(e){}
 }
-function achOnQuizEnd(qz){try{const r=(qz&&qz.results)||[];if(r.length>=5&&r.every(x=>x&&x.status==='correct'))achUnlock('perfect5')}catch(e){}}
+function achOnQuizEnd(qz){try{const r=(qz&&qz.results)||[];if(r.length>=5&&r.every(x=>x&&x.status==='correct'))achBump('perfect5')}catch(e){}}
 const achQueue=[];let achShowing=false;
 function achNotify(ids,seed){
  const list=ids.map(id=>ACH.find(x=>x.id===id)).filter(Boolean).sort((a,b)=>a.lv-b.lv); // 低いレベル→高いレベルの順に見せる
@@ -617,7 +633,7 @@ function renderAch(){
    if(at)sub=`<small>${esc(at.replace(/-/g,'/'))} に解除</small>`;
    else if(a.prog&&S){const [c0,t]=a.prog(S),c=Math.min(c0,t);sub=`<div class="ach-prog"><div class="sp-bar"><i style="width:${Math.round(c/t*100)}%"></i></div><span>${esc(a.fmt?a.fmt(c,t):c+' / '+t)}</span></div>`}
    else sub='';
-   return `<div class="ach-item${at?' on':''}" style="--lvc:${ACH_LV_COLOR[a.lv]}"><div class="ach-badge" aria-hidden="true">${at?'★':'・'}</div><div class="ach-main"><strong>${esc(a.name)}<span class="ach-lv">${ACH_LV_NAME[a.lv]}</span>${at?'':' <span class="muted" style="font-weight:500">（未解除）</span>'}</strong><small>${esc(a.desc)}</small>${sub}</div></div>`;
+   return `<div class="ach-item${at?' on':''}" style="--lvc:${ACH_LV_COLOR[a.lv]}"><div class="ach-badge" aria-hidden="true">${at?'★':'・'}</div><div class="ach-main"><strong>${esc(a.name)}<span class="ach-lv">${ACH_LV_NAME[a.lv]}</span>${at&&ACH_COUNT[a.id]?`<span class="ach-cnt" title="達成回数">×${achCountOf(a,S||{})}</span>`:''}${at?'':' <span class="muted" style="font-weight:500">（未解除）</span>'}</strong><small>${esc(a.desc)}</small>${sub}</div></div>`;
   }).join('')+`</div></div>`;
  }
  el.innerHTML=h;
@@ -747,7 +763,7 @@ function exportSelectedQuestions(){if(imgNotReady())return;const ids=new Set([..
 function restoreQuestion(id){const q=deletedQuestions.find(x=>x.id===id);if(!q)return;const restored={...q};delete restored.deletedAt;deletedQuestions=deletedQuestions.filter(x=>x.id!==id);questions.unshift(restored);saveTrash();persist();renderTrash();toast('問題を復元しました')}
 function permanentlyDeleteQuestion(id){const q=deletedQuestions.find(x=>x.id===id);if(!q)return;if(!confirm('この問題を完全に削除します。この操作は取り消せません。'))return;deletedQuestions=deletedQuestions.filter(x=>x.id!==id);saveTrash();renderTrash();toast('完全に削除しました')}
 function renderTrash(){purgeExpiredTrash();const el=document.getElementById('trashList');if(!el)return;document.getElementById('trashCount').textContent=`${deletedQuestions.length}問 · 削除から7日以内なら復元できます`;el.innerHTML=deletedQuestions.length?deletedQuestions.slice().sort((a,b)=>(b.deletedAt||0)-(a.deletedAt||0)).map(q=>`<article class="qcard"><div class="qtop"><div class="tags"><span class="tag">${esc(q.subject||'その他')}</span><span class="tag">完全削除まで ${Math.max(0,7-Math.floor((Date.now()-(q.deletedAt||Date.now()))/86400000))}日</span></div><span class="muted">${new Date(q.deletedAt||Date.now()).toLocaleDateString()}に削除</span></div><div class="qtext">${esc(q.question||'')}</div><div class="qfoot"><span class="muted">答え：${esc(q.answer||'')}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn small light" onclick="restoreQuestion('${q.id}')">復元</button><button class="btn small danger" onclick="permanentlyDeleteQuestion('${q.id}')">完全削除</button></div></div></article>`).join(''):'<div class="empty"><strong>削除した問題はありません</strong>削除した問題はここに7日間保管されます。</div>'}
-function deduplicateExistingAnswers(){purgeExpiredTrash();const seen=new Set();const kept=[];const dupes=[];for(const q of questions){const pair=JSON.stringify([String(q.question??''),String(q.answer??'')]);const key=(q._sharedBookId?'shared:'+String(q._sharedBookId)+':':'personal:')+pair;if(String(q.question??'')!==''&&String(q.answer??'')!==''&&seen.has(key)){dupes.push(q)}else{if(String(q.question??'')!==''&&String(q.answer??'')!=='')seen.add(key);kept.push(q)}}if(dupes.length){questions=kept;const ids=new Set(deletedQuestions.map(q=>q.id));deletedQuestions.push(...dupes.filter(q=>!ids.has(q.id)).map(q=>({...q,deletedAt:Date.now(),duplicateRemoved:true})));saveTrash();try{localStorage.setItem(KEY,JSON.stringify(questions))}catch(e){}return dupes.length}return 0}
+function deduplicateExistingAnswers(){purgeExpiredTrash();const seen=new Set();const kept=[];const dupes=[];for(const q of questions){const pair=JSON.stringify([String(q.question??''),String(q.answer??'')]);const key=(q._sharedBookId?'shared:'+String(q._sharedBookId)+':':'personal:')+pair;if(String(q.question??'')!==''&&String(q.answer??'')!==''&&seen.has(key)){dupes.push(q)}else{if(String(q.question??'')!==''&&String(q.answer??'')!=='')seen.add(key);kept.push(q)}}if(dupes.length){questions=kept;const ids=new Set(deletedQuestions.map(q=>q.id));deletedQuestions.push(...dupes.filter(q=>!ids.has(q.id)).map(q=>({...q,deletedAt:Date.now(),duplicateRemoved:true})));saveTrash();try{localStorage.setItem(KEY,imgSerialize(questions))}catch(e){}return dupes.length}return 0}
 
 // カンマ・読点・セミコロン・空白で区切ったタグを独立したタグとして扱う
 function parseTags(value=''){return String(value||'').split(/[,，、;；\s　]+/u).map(t=>t.trim()).filter(Boolean)}
