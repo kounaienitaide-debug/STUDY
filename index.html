@@ -321,6 +321,12 @@ html[data-theme=dark] .set-row select,html[data-theme=dark] .set-row input{backg
 .fold-choices{list-style:none;margin:0 0 10px;padding:0}.fold-choices li{padding:4px 0;font-size:14px}
 
 .toast{bottom:calc(var(--navh,72px) + 16px)!important;z-index:60!important;font-size:14px!important;line-height:1.5;padding:13px 18px!important}
+#storageInfo>div{margin:8px 0;line-height:1.6}
+#storageInfo .sp-bar{margin:8px 0}
+.set-box .actions{margin-top:12px!important;gap:10px}
+.set-box .actions .btn{flex:1 1 auto}
+#scrollTopBtn{width:40px;height:40px;font-size:18px;right:10px;opacity:.0}
+#scrollTopBtn.visible{opacity:.72}
 </style></head>
 <body><main class="app">
 <header class="top"><div class="brand"><img class="logo" src="icons/icon-192.png" alt="LeArBO"><div><h1>LeArBO</h1><p>解いて、積み上げる。</p></div></div><div style="display:flex;align-items:center;gap:8px"><button class="btn small light" id="themeBtn" type="button" onclick="toggleTheme()">ダーク</button></div></header>
@@ -2265,27 +2271,47 @@ setInterval(()=>appUseFlush(false),30000);
 setInterval(()=>appUseFlush(true),300000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){appUseTick();appUseFlush(true)}else{appUseLast=Date.now()}});
 window.addEventListener('pagehide',()=>{appUseTick();appUseFlush(true)});
+var timeSelDay=null,timeIncApp=true;
+const TIME_COLORS=['#477d59','#5b8fb9','#d19a3a','#b5628a','#7a6bb5','#4aa3a0'],TIME_OTHER='#9aa59d';
+function timeSubjOf(date){const c=(studyPlus.time||{})[date]||{};return Object.entries(c).filter(([k,v])=>(timeIncApp||k!==APPUSE_SUBJ)&&(v.s||0)>0).map(([k,v])=>[k,v.s||0])}
+function timeSelect(d){timeSelDay=(timeSelDay===d?null:d);renderStats()}
+function timeToggleApp(){timeIncApp=!timeIncApp;renderStats()}
 function timePanelHtml(R){
  const today=spToday(),days=[];
- for(let i=R-1;i>=0;i--){const d=spAddDays(today,-i);days.push({d,sec:timeDayTotal(d)})}
+ for(let i=R-1;i>=0;i--){const d=spAddDays(today,-i);days.push({d,items:timeSubjOf(d)});}
+ days.forEach(x=>{x.sec=x.items.reduce((a,b)=>a+b[1],0)});
  const total=days.reduce((s,x)=>s+x.sec,0);
- if(!total)return '<div class="panel"><h3>勉強時間</h3><p>ホームの「勉強タイマー」で計るか、LeArBOを開いて使うと、日ごとの時間と科目別の内訳がここに出ます（LeArBOを使っていた時間は「LeArBO」として加算されます）。</p></div>';
- const goal=appSettings.goalMin||0,W=700,H=200,pl=38,pr=12,pt=14,pb=26,iw=W-pl-pr,ih=H-pt-pb,bw=iw/R;
+ const hasApp=Object.values(studyPlus.time||{}).some(c=>c&&c[APPUSE_SUBJ]&&c[APPUSE_SUBJ].s>0);
+ const tog=hasApp?`<label class="muted" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" ${timeIncApp?'checked':''} onchange="timeToggleApp()"> アプリを開いていた時間（LeArBO）を含める</label>`:'';
+ if(!total)return `<div class="panel"><h3>勉強時間</h3><p>ホームの「勉強タイマー」で計るか、LeArBOを開いて使うと、日ごとの時間と科目別の内訳がここに出ます（LeArBOを使っていた時間は「LeArBO」として加算されます）。</p>${tog}</div>`;
+ const by={};for(const x of days)for(const [k,v] of x.items)by[k]=(by[k]||0)+v;
+ const order=Object.entries(by).sort((a,b)=>b[1]-a[1]).map(e=>e[0]);
+ const col={};order.forEach((k,i)=>{col[k]=i<TIME_COLORS.length?TIME_COLORS[i]:TIME_OTHER});
+ const goal=appSettings.goalMin||0,W=700,H=210,pl=40,pr=12,pt=14,pb=26,iw=W-pl-pr,ih=H-pt-pb,bw=iw/R;
  const maxH=Math.max(1,Math.ceil(Math.max(...days.map(x=>x.sec),goal*60)/3600)),y=h=>pt+ih-(h/maxH)*ih;
- let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="日ごとの勉強時間">`;
+ let svg=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="日ごとの勉強時間（科目別の積み上げ）">`;
  for(const g of [0,.5,1]){const yy=pt+ih-g*ih;svg+=`<line x1="${pl}" x2="${W-pr}" y1="${yy}" y2="${yy}" style="stroke:var(--line)"/><text x="${pl-6}" y="${yy+4}" text-anchor="end" font-size="11" style="fill:var(--muted)">${(maxH*g).toFixed(maxH*g%1?1:0)}h</text>`}
  days.forEach((x,i)=>{
-  const bx=pl+i*bw+bw*.15,h=x.sec/3600,dd=spParse(x.d);
-  svg+=`<rect x="${bx.toFixed(1)}" y="${y(h).toFixed(1)}" width="${(bw*.7).toFixed(1)}" height="${(pt+ih-y(h)).toFixed(1)}" rx="2" style="fill:#5b8fb9"><title>${dd.getMonth()+1}/${dd.getDate()}：${fmtHM(x.sec)}</title></rect>`;
+  const bx=pl+i*bw+bw*.12,w=bw*.76,dd=spParse(x.d);let acc=0;
+  const sel=timeSelDay===x.d;
+  if(sel)svg+=`<rect x="${(pl+i*bw).toFixed(1)}" y="${pt}" width="${bw.toFixed(1)}" height="${ih}" style="fill:var(--gold);opacity:.18"/>`;
+  x.items.slice().sort((a,b)=>order.indexOf(a[0])-order.indexOf(b[0])).forEach(([k,v])=>{
+   const y1=y(acc/3600),y2=y((acc+v)/3600);acc+=v;
+   svg+=`<rect x="${bx.toFixed(1)}" y="${y2.toFixed(1)}" width="${w.toFixed(1)}" height="${Math.max(0,y1-y2).toFixed(1)}" style="fill:${col[k]}"><title>${dd.getMonth()+1}/${dd.getDate()} ${esc(k)}：${fmtHM(v)}</title></rect>`;
+  });
+  svg+=`<rect x="${(pl+i*bw).toFixed(1)}" y="${pt}" width="${bw.toFixed(1)}" height="${ih}" style="fill:transparent;cursor:pointer" onclick="timeSelect('${x.d}')"><title>${dd.getMonth()+1}/${dd.getDate()}：${fmtHM(x.sec)}</title></rect>`;
   if(i%Math.ceil(R/8)===0||i===R-1)svg+=`<text x="${(pl+i*bw+bw/2).toFixed(1)}" y="${H-8}" text-anchor="middle" font-size="11" style="fill:var(--muted)">${dd.getMonth()+1}/${dd.getDate()}</text>`;
  });
  if(goal)svg+=`<line x1="${pl}" x2="${W-pr}" y1="${y(goal/60).toFixed(1)}" y2="${y(goal/60).toFixed(1)}" stroke-dasharray="5 4" style="stroke:var(--gold)"/>`;
  svg+='</svg>';
- const by={};
- for(const d of days){const c=(studyPlus.time||{})[d.d]||{};for(const [s,v] of Object.entries(c))by[s]=(by[s]||0)+(v.s||0)}
- const rows=Object.entries(by).filter(([,v])=>v>0).sort((a,b)=>b[1]-a[1]).map(([s,v])=>`<div class="sp-acc-row" style="grid-template-columns:minmax(80px,120px) minmax(0,1fr) auto"><div class="sp-acc-label">${esc(s)}</div><div class="sp-bar" role="img" aria-label="${esc(s)} ${fmtHM(v)}"><i style="width:${Math.round(v/total*100)}%"></i></div><div class="sp-acc-val"><strong>${fmtHM(v)}</strong></div></div>`).join('');
+ const legend=order.slice(0,TIME_COLORS.length).map(k=>`<span style="display:inline-flex;align-items:center;gap:5px;margin:2px 10px 2px 0;font-size:12px"><i style="width:10px;height:10px;border-radius:3px;background:${col[k]};display:inline-block"></i>${esc(k)}</span>`).join('')+(order.length>TIME_COLORS.length?`<span style="display:inline-flex;align-items:center;gap:5px;font-size:12px"><i style="width:10px;height:10px;border-radius:3px;background:${TIME_OTHER};display:inline-block"></i>その他の科目</span>`:'');
+ let detail='';
+ const sd=timeSelDay&&days.find(x=>x.d===timeSelDay);
+ if(sd){const dd=spParse(sd.d);detail=`<div class="note" style="margin:10px 0"><strong>${dd.getMonth()+1}/${dd.getDate()}　合計 ${fmtHM(sd.sec)}</strong>${sd.items.length?sd.items.slice().sort((a,b)=>b[1]-a[1]).map(([k,v])=>`<div style="display:flex;justify-content:space-between;gap:10px;margin-top:4px"><span><i style="width:10px;height:10px;border-radius:3px;background:${col[k]};display:inline-block;margin-right:6px"></i>${esc(k)}</span><span>${fmtHM(v)}</span></div>`).join(''):'<div class="muted">この日の記録はありません。</div>'}</div>`}
+ else detail='<p class="muted" style="margin:6px 0">棒をタップすると、その日の科目別の内訳が出ます。</p>';
+ const rows=order.map(s=>{const v=by[s];return `<div class="sp-acc-row" style="grid-template-columns:minmax(80px,120px) minmax(0,1fr) auto"><div class="sp-acc-label">${esc(s)}</div><div class="sp-bar" role="img" aria-label="${esc(s)} ${fmtHM(v)}"><i style="width:${Math.max(1,Math.round(v/total*100))}%;background:${col[s]}"></i></div><div class="sp-acc-val"><strong>${fmtHM(v)}</strong></div></div>`}).join('');
  const act=days.filter(x=>x.sec>0).length;
- return `<div class="panel"><h3>勉強時間</h3><p style="margin-bottom:8px">期間の合計 <strong>${fmtHM(total)}</strong>　／　勉強した日の平均 <strong>${fmtHM(act?total/act:0)}</strong>${goal?`　／　点線は1日の目標（${fmtHM(goal*60)}）`:''}</p>${svg}<h4 style="margin:14px 0 6px">科目別</h4>${rows}</div>`;
+ return `<div class="panel"><h3>勉強時間</h3><p style="margin-bottom:8px">期間の合計 <strong>${fmtHM(total)}</strong>　／　勉強した日の平均 <strong>${fmtHM(act?total/act:0)}</strong>${goal?`　／　点線は1日の目標（${fmtHM(goal*60)}）`:''}</p>${tog}${svg}<div style="margin:6px 0">${legend}</div>${detail}<h4 style="margin:14px 0 6px">科目別（期間合計）</h4>${rows}</div>`;
 }
 
 /* ---------- 戻るボタン対応（画面の切り替えを履歴に残す） ---------- */
@@ -2429,6 +2455,7 @@ async function shrinkAllImages(strong){
  saveTrash();const ok=persist();
  let removed=0;try{await imgIdle();removed=await imgGC();persistQuiet()}catch(e){console.warn(e)}
  const after=imgBytes().bytes;
+ if(!count&&ok){toast('これ以上縮小できる画像はありませんでした（小さい画像や、すでに縮小済みの画像は変わりません）');[btn,btn2].forEach(b=>{if(b)b.disabled=false});renderStorageInfo();return}
  toast(ok?`${count}枚の画像を縮小しました（${fmtMB(before)} → ${fmtMB(after)}）${removed?`。古い画像${removed}枚を整理しました`:''}`:`${count}枚の画像を縮小しましたが、問題データを保存できませんでした。先にバックアップを書き出してください`);
  [btn,btn2].forEach(b=>{if(b)b.disabled=false});
  renderStorageInfo();
