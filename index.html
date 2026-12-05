@@ -281,6 +281,23 @@ html[data-theme=dark] .num-row input{background:#111b16;border-color:#364a3f}
 .more-item:first-child{border-top:0}
 .more-item small{display:block;font-weight:500;color:var(--muted);font-size:12px;margin-top:2px}
 .more-item::after{content:'›';color:var(--muted);font-size:22px}
+.dup-sheet{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.45);display:flex;justify-content:center;align-items:flex-end}
+.dup-sheet.hidden{display:none}
+.dup-box{background:var(--bg);width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 16px 28px}
+@media(min-width:700px){.dup-sheet{align-items:center}.dup-box{border-radius:20px;max-height:86vh}}
+.dup-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.dup-head h3{margin:0}
+.dup-sum{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px;line-height:1.6}
+.dup-group{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:12px}
+.dup-q{font-weight:700;white-space:pre-wrap;word-break:break-word}
+.dup-a{color:var(--muted);font-size:13px;margin:2px 0 8px;white-space:pre-wrap;word-break:break-word}
+.dup-row{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}
+.dup-row input{margin-top:4px;flex:none;width:18px;height:18px;accent-color:var(--green)}
+.dup-row b{font-size:13px}
+.dup-row small{display:block;color:var(--muted);font-size:12px;line-height:1.5;margin-top:1px}
+.dup-rec{display:inline-block;font-size:10px;font-weight:800;border-radius:99px;padding:1px 8px;margin-left:6px;background:var(--green);color:#fff;vertical-align:1px}
+.dup-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+.toast{z-index:80}
 .ach-sum{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:14px;font-weight:700}
 .ach-sum strong{font-size:22px}
 .ach-sum .sp-bar{margin-top:8px}
@@ -342,7 +359,7 @@ html[data-theme=dark] .set-row select,html[data-theme=dark] .set-row input{backg
 <div class="sectionhead"><div><h2>最近追加した問題</h2><p>タップで答えを確認できます</p></div><button class="btn small light" onclick="showView('library')">すべて見る</button></div><div id="recentList" class="question-list"></div>
 </section>
 <section id="addView" class="hidden"><div class="sectionhead"><div><h2 id="formTitle">問題を追加</h2><p>正解が一つに定まるように登録しよう</p></div><button class="btn small light" onclick="showView('library')">問題一覧へ</button></div><form id="questionForm" class="panel" novalidate><div id="addCounter" class="hidden" role="status"></div><input type="hidden" id="editId"><div class="row"><div class="field"><label for="subject">科目</label><select id="subject" onchange="renderTagSuggest()"><option>数学</option><option>英語</option><option>化学</option><option>生物</option><option>物理</option><option>国語</option><option>地理・歴史</option><option>公共政治経済</option><option>情報</option><option>その他</option></select></div><div class="field"><label for="difficulty">難易度</label><select id="difficulty"><option>基礎</option><option selected>標準</option><option>応用</option></select></div></div><div class="field"><label for="unit">単元・タグ（任意）</label><input id="unit" autocomplete="off" placeholder="例：遺伝、北大対策" oninput="toggleChoiceFields();renderTagSuggest();updateReversibleWarning()"><div id="tagSuggest" class="tag-suggest"></div><div class="muted">複数のタグは「、」で区切ります。候補は、選んだ科目で使ったタグだけが出ます。</div></div><div class="row"><div class="field"><label for="qType">問題の形式</label><select id="qType" onchange="applyTypeSelect()"><option value="">通常（短答）</option><option value="記述式">記述式（自己採点）</option><option value="選択式">選択式</option><option value="選択式+複数選択">選択式（複数選択）</option><option value="穴埋め式">穴埋め式</option><option value="並び替え">並び替え</option><option value="○×">○×（正誤）</option><option value="数値">数値（許容誤差つき）</option></select></div><div class="field"><label>オプション</label><label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="qOptThinking" style="width:auto;margin:0" onchange="applyTypeSelect()"> 思考問題</label><label style="display:flex;align-items:center;gap:8px;font-weight:600"><input type="checkbox" id="qOptReversible" style="width:auto;margin:0" onchange="applyTypeSelect()"> リバーシブル</label></div></div><div id="typeHint" class="muted" style="margin:-4px 0 8px"></div><div class="field"><label for="question">問題文 *</label><textarea id="question" required placeholder="問題を入力する" oninput="updateReversibleWarning()"></textarea><div id="reversibleWarning" class="note hidden">リバーシブルタグが付いています。答え→問題では、この問題文そのものが正解になります。「〜はなんというか」「〜を説明せよ」など、問いかけの形だと逆向きの出題に適さない可能性があります。逆向きでも答えとして成立する短い語句・名称などを問題文に登録してください。</div></div><div class="field"><label for="questionImages">設問に添付する画像（複数可）</label><input id="questionImages" type="file" accept="image/*" multiple onchange="handleQuestionImages(event)"><div class="muted">図・グラフ・写真などを添付できます。画像は圧縮して問題データとJSONバックアップに保存されます。</div><div id="questionImagePreviews" class="image-previews"></div></div><div id="answerField" class="field"><label for="answer">正解 *</label><textarea id="answer" placeholder="答えを入力する。複数の表記がある場合は / で区切れます"></textarea></div><div id="sortFields" class="type-box hidden"><div class="field"><label for="sortItems">並べる記号（カンマ区切り）*</label><input id="sortItems" type="text" placeholder="例：a, b, c" autocomplete="off"></div><div class="field"><label for="sortOrderInput">正しい順（カンマ区切り）*</label><input id="sortOrderInput" type="text" placeholder="例：b, a, c" autocomplete="off"><p class="muted" style="margin:6px 0 0">記号は、問題文でどの内容を指すかを説明しておいてください。正しい順には、並べる記号をすべて1回ずつ書きます。</p></div></div><div id="tfFields" class="type-box hidden"><h3>正解 *</h3><div class="tf-pick"><label><input type="radio" name="tfAns" value="true">○<small>正しい</small></label><label><input type="radio" name="tfAns" value="false">×<small>誤り</small></label></div></div><div id="numFields" class="type-box hidden"><h3>数値の正解</h3><div class="field"><label for="numAnswerInput">正解の数値 *</label><input id="numAnswerInput" type="text" inputmode="decimal" autocomplete="off" placeholder="例：3.5　1/3　2.0×10^3"></div><div class="row"><div class="field"><label for="numUnitInput">単位（任意）</label><input id="numUnitInput" type="text" autocomplete="off" placeholder="例：m/s"></div><div class="field"><label for="numTolInput">許容誤差（±）</label><input id="numTolInput" type="text" inputmode="decimal" autocomplete="off" placeholder="例：0.1（空欄は厳密）"></div></div></div><div id="fillFields" class="type-box hidden"><h3>穴埋めの正解</h3><p class="muted">問題文中の（ア）、（イ）などを検出して解答欄を作成します。</p><div id="fillAnswerEditor"></div></div><div id="choiceFields" class="type-box hidden"><h3>選択肢</h3><p class="muted">正解の選択肢も選んでください。</p><div id="choiceEditor"></div><div class="actions" style="margin-top:8px"><button type="button" class="btn small light" onclick="addChoiceOption()">＋ 選択肢を追加</button></div><div class="field" id="singleCorrectField"><label for="correctChoice">正解の選択肢</label><select id="correctChoice"></select></div><div class="field hidden" id="multiCorrectField"><label>正解の選択肢（複数選択）</label><div id="multiCorrectEditor"></div><label for="selectionLimit">選択可能数</label><select id="selectionLimit"></select></div></div><div class="field"><label for="explanation">解説（任意）</label><textarea id="explanation" placeholder="考え方、公式、覚えるポイントなど"></textarea></div><div class="field"><label for="explanationImages">解説に添付する画像（複数可）</label><input id="explanationImages" type="file" accept="image/*" multiple onchange="handleExplanationImages(event)"><div class="muted">画像は縮小して問題データに保存され、JSONバックアップにも含まれます。</div><div id="explanationImagePreviews" class="image-previews"></div></div><label class="cont-row"><input type="checkbox" id="contAddCheck" onchange="setSetting('contAdd',this.checked)" checked> 保存したあとも、続けて問題を追加する</label><div class="add-bar"><button class="btn primary" type="submit" id="saveBtn">保存して次の問題へ</button><button class="btn light" type="button" id="saveListBtn" onclick="saveAndGoList()">保存して一覧へ</button><button class="btn light" type="button" onclick="resetForm();showView('library')">キャンセル</button></div></form><datalist id="existingTagList"></datalist>
-<div class="panel" style="margin-top:14px" id="bulkImportPanel"><h3>一括インポート（CSV／テキスト）</h3><p>ExcelやGoogleスプレッドシートからコピーした表（タブ区切り）や、CSVファイルから、まとめて問題を追加できます。</p><div class="field"><label for="bulkImportFile">CSV／テキストファイル（任意）</label><input id="bulkImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onchange="bulkImportLoadFile(event)"><div class="muted">UTF-8とShift_JIS（Excel標準のCSV）に対応しています。</div></div><div class="field"><label for="bulkImportText">貼り付け</label><textarea id="bulkImportText" style="min-height:120px" placeholder="科目,難易度,単元・タグ,問題,答え,解説,選択肢&#10;生物,基礎,遺伝,DNAの複製で新しい鎖を伸ばす酵素は何か,DNAポリメラーゼ,," oninput="bulkImportInvalidate()"></textarea><div class="muted">1行目に見出し（科目・難易度・単元・問題・答え・解説・選択肢）があれば列名で判別します。見出しがない場合は「問題・答え・解説・タグ・科目・難易度」の順です。選択肢は「|」で区切り、答えには選択肢の文字（またはA・B…／1・2…）を書きます。「複数選択」「穴埋め式」「並び替え」は画面から登録してください。「○×」タグの行は答えを ○ か × で、「数値」タグの行は答えを数値で書きます（列に「許容誤差」「単位」も使えます）。</div></div><div class="actions" style="margin-top:0"><button type="button" class="btn light" onclick="bulkImportPreview()">内容を確認</button><button type="button" id="bulkImportCommitBtn" class="btn primary" disabled onclick="bulkImportCommit()">この内容で追加</button><button type="button" class="btn light" onclick="downloadCsvTemplate()">↓ テンプレートCSV</button></div><div id="bulkImportResult" class="muted" style="margin-top:12px"></div></div></section><section id="libraryView" class="hidden"><div class="sectionhead"><div><h2>問題一覧</h2><p id="libraryCount">0問</p></div><div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><button id="toggleAllAnswersBtn" class="btn small light" onclick="toggleAllAnswers()">答えを全部表示</button><button id="bulkSelectToggle" class="btn small light" onclick="toggleBulkSelection()">まとめて選択</button><button class="btn primary small" onclick="showView('add')">＋ 追加</button></div></div><div class="toolbar"><input id="searchInput" type="search" placeholder="問題文・答え・解説・タグで検索（スペース区切りでAND）" oninput="renderLibrary()"><select id="filterSubject" onchange="renderLibrary()"><option value="">全科目</option><option>数学</option><option>英語</option><option>化学</option><option>生物</option><option>物理</option><option>国語</option><option>地理・歴史</option><option>公共政治経済</option><option>情報</option><option>その他</option></select><select id="filterStatus" onchange="renderLibrary()"><option value="all">すべて</option><option value="wrong">間違えた問題</option><option value="unseen">未回答</option><option value="weak">苦手（正答率が低い）</option><option value="streak">連続で間違えた（2回以上）</option><option value="flagged">後で見る</option></select><select id="sortOrder" onchange="renderLibrary()" aria-label="並べ替え"><option value="default">新しい順</option><option value="old">古い順</option><option value="rate">正答率が低い順</option><option value="attempts">回答回数が多い順</option></select></div><div id="bulkSelectPanel" class="panel hidden" style="margin:10px 0;padding:12px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700"><input id="selectAllQuestions" type="checkbox" onchange="toggleSelectAll(this.checked)"> 表示中の問題をすべて選択</label><div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span id="selectedQuestionCount" class="muted">0問選択中</span><button class="btn small light" onclick="exportSelectedQuestions()">↓ 選択した問題をJSONで保存</button><button class="btn small danger" onclick="bulkDeleteSelected()">選択した問題を削除</button></div></div><p class="muted" style="margin:8px 0 0">削除した問題は7日間、削除した問題集から復元できます。</p></div><div id="libraryList" class="question-list"></div></section>
+<div class="panel" style="margin-top:14px" id="bulkImportPanel"><h3>一括インポート（CSV／テキスト）</h3><p>ExcelやGoogleスプレッドシートからコピーした表（タブ区切り）や、CSVファイルから、まとめて問題を追加できます。</p><div class="field"><label for="bulkImportFile">CSV／テキストファイル（任意）</label><input id="bulkImportFile" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onchange="bulkImportLoadFile(event)"><div class="muted">UTF-8とShift_JIS（Excel標準のCSV）に対応しています。</div></div><div class="field"><label for="bulkImportText">貼り付け</label><textarea id="bulkImportText" style="min-height:120px" placeholder="科目,難易度,単元・タグ,問題,答え,解説,選択肢&#10;生物,基礎,遺伝,DNAの複製で新しい鎖を伸ばす酵素は何か,DNAポリメラーゼ,," oninput="bulkImportInvalidate()"></textarea><div class="muted">1行目に見出し（科目・難易度・単元・問題・答え・解説・選択肢）があれば列名で判別します。見出しがない場合は「問題・答え・解説・タグ・科目・難易度」の順です。選択肢は「|」で区切り、答えには選択肢の文字（またはA・B…／1・2…）を書きます。「複数選択」「穴埋め式」「並び替え」は画面から登録してください。「○×」タグの行は答えを ○ か × で、「数値」タグの行は答えを数値で書きます（列に「許容誤差」「単位」も使えます）。</div></div><div class="actions" style="margin-top:0"><button type="button" class="btn light" onclick="bulkImportPreview()">内容を確認</button><button type="button" id="bulkImportCommitBtn" class="btn primary" disabled onclick="bulkImportCommit()">この内容で追加</button><button type="button" class="btn light" onclick="downloadCsvTemplate()">↓ テンプレートCSV</button></div><div id="bulkImportResult" class="muted" style="margin-top:12px"></div></div></section><section id="libraryView" class="hidden"><div class="sectionhead"><div><h2>問題一覧</h2><p id="libraryCount">0問</p></div><div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><button id="toggleAllAnswersBtn" class="btn small light" onclick="toggleAllAnswers()">答えを全部表示</button><button id="bulkSelectToggle" class="btn small light" onclick="toggleBulkSelection()">まとめて選択</button><button id="dupScanBtn" class="btn small light" onclick="openDupScan()">重複をスキャン</button><button class="btn primary small" onclick="showView('add')">＋ 追加</button></div></div><div class="toolbar"><input id="searchInput" type="search" placeholder="問題文・答え・解説・タグで検索（スペース区切りでAND）" oninput="renderLibrary()"><select id="filterSubject" onchange="renderLibrary()"><option value="">全科目</option><option>数学</option><option>英語</option><option>化学</option><option>生物</option><option>物理</option><option>国語</option><option>地理・歴史</option><option>公共政治経済</option><option>情報</option><option>その他</option></select><select id="filterStatus" onchange="renderLibrary()"><option value="all">すべて</option><option value="wrong">間違えた問題</option><option value="unseen">未回答</option><option value="weak">苦手（正答率が低い）</option><option value="streak">連続で間違えた（2回以上）</option><option value="flagged">後で見る</option></select><select id="sortOrder" onchange="renderLibrary()" aria-label="並べ替え"><option value="default">新しい順</option><option value="old">古い順</option><option value="rate">正答率が低い順</option><option value="attempts">回答回数が多い順</option></select></div><div id="bulkSelectPanel" class="panel hidden" style="margin:10px 0;padding:12px"><div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700"><input id="selectAllQuestions" type="checkbox" onchange="toggleSelectAll(this.checked)"> 表示中の問題をすべて選択</label><div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap"><span id="selectedQuestionCount" class="muted">0問選択中</span><button class="btn small light" onclick="exportSelectedQuestions()">↓ 選択した問題をJSONで保存</button><button class="btn small danger" onclick="bulkDeleteSelected()">選択した問題を削除</button></div></div><p class="muted" style="margin:8px 0 0">削除した問題は7日間、削除した問題集から復元できます。</p></div><div id="libraryList" class="question-list"></div></section>
 <section id="trashView" class="hidden"><div class="sectionhead"><div><h2>削除した問題</h2><p id="trashCount">7日以内なら復元できます。期限を過ぎると自動的に完全削除されます。</p></div><button class="btn small light" onclick="showView('library')">問題一覧へ</button></div><div id="trashList" class="question-list"></div><div class="note">削除から7日が経過した問題は自動的に完全削除されます。手動で完全削除することもできます。</div></section>
 <section id="historyView" class="hidden"><div class="sectionhead"><div><h2>解答履歴</h2><p id="historyCount">これまでに解いた問題を新しい順に表示します。</p></div><button class="btn small light" onclick="showView('more')">← その他</button></div><div class="toolbar"><select id="historyFilter" onchange="renderAttemptHistory()"><option value="all">すべての結果</option><option value="correct">正解</option><option value="wrong">不正解</option><option value="skipped">スキップ</option></select></div><div id="historyList" class="question-list"></div></section>
 <section id="sharedView" class="hidden"><div class="sectionhead"><div><h2>共有問題集</h2><p>公開ライブラリと招待コードで問題集を共有できます。</p></div><button class="btn small light" onclick="showView('more')">← その他</button></div><div class="panel"><h3>自分の問題集を共有</h3><p>現在の問題一覧、または選択したJSONファイルを共有用の問題集として公開します。あとから内容を更新できます。</p><div class="field"><label for="shareBookTitle">問題集の名前</label><input id="shareBookTitle" maxlength="60" placeholder="例：北大生物 遺伝演習"></div><div class="field"><label for="shareBookDescription">説明（任意）</label><textarea id="shareBookDescription" maxlength="300" placeholder="問題集の内容や対象者"></textarea></div><div class="field"><label for="shareBookVisibility">公開範囲</label><select id="shareBookVisibility"><option value="private">招待コードを知っている人だけ</option><option value="public">公開ライブラリに掲載（誰でも追加可能）</option></select></div><div class="field"><label for="sharedBookJsonFile">共有するJSONファイル（任意）</label><input id="sharedBookJsonFile" type="file" accept="application/json,.json" onchange="loadSharedBookJson(event)"><small class="muted">選択すると、アプリ内の問題一覧ではなく、このJSONに含まれる問題を共有します。LeArBOのバックアップJSON・問題集JSONに対応します。</small><div id="sharedBookJsonStatus" class="muted" style="margin-top:7px">ファイル未選択：現在の問題一覧を共有します。</div><button type="button" class="btn small light" style="margin-top:7px" onclick="clearSharedBookJson()">ファイル選択を解除</button></div><button class="btn primary" onclick="runSharedAction(this,'create-book',()=>createSharedBook())">この問題集を共有する</button><div id="mySharedBooks" class="question-list" style="margin-top:14px"></div></div><div class="panel" style="margin-top:14px"><h3>招待コードで追加</h3><p>友人から受け取ったコードを入力してください。</p><div class="row"><input id="shareJoinCode" placeholder="招待コード" autocapitalize="characters"><button class="btn light" onclick="joinSharedBookByCode()">追加</button></div></div><div class="panel" style="margin-top:14px"><h3>公開ライブラリ</h3><p>公開されている問題集を検索して、自分のライブラリに追加できます。</p><div class="row"><input id="publicBookSearch" type="search" placeholder="問題集名・説明・作成者で検索" oninput="renderPublicSharedBooks()"><button class="btn light" onclick="loadPublicSharedBooks()">再読み込み</button></div><div id="publicSharedBooks" class="question-list" style="margin-top:12px"></div></div><div class="panel" style="margin-top:14px"><h3>追加済みの問題集</h3><p>共有元の更新をアプリ内で取り込みます。個人の解答履歴・正答率は維持されます。</p><div id="joinedSharedBooks" class="question-list"></div></div><div class="note">共有機能の利用にはログインが必要です。問題集の内容は共有元が更新したあと、ここで「更新を取り込む」を押すと反映されます。自分の学習記録は共有されません。</div></section>
@@ -374,7 +391,7 @@ html[data-theme=dark] .set-row select,html[data-theme=dark] .set-row input{backg
 <label class="tut-hide" id="tutHideWrap"><input type="checkbox" id="tutHide"> 次回から表示しない（ログインせずに使う場合）</label>
 <div class="tut-actions"><button type="button" class="btn light" id="tutPrev" onclick="tutorialMove(-1)">前へ</button><button type="button" class="btn primary" id="tutNext" onclick="tutorialMove(1)">次へ</button></div>
 </div></div>
-<div id="toast" class="toast hidden" role="status"></div><div id="achToast" class="ach-toast hidden" role="status"></div>
+<div id="dupSheet" class="dup-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="dupTitle"><div class="dup-box"><div class="dup-head"><h3 id="dupTitle">重複問題のスキャン</h3><button type="button" class="btn small light" onclick="closeDupScan()">閉じる</button></div><div id="dupBody"></div></div></div><div id="toast" class="toast hidden" role="status"></div><div id="achToast" class="ach-toast hidden" role="status"></div>
 <script>
 const KEY='wakeSolveQuestions_v05';const TRASH_KEY='wakeSolveTrash_v1';const HISTORY_KEY='wakeSolveLearningHistory_v1';let learningHistory=loadLearningHistory();let storageAvailable=true;let questions=load();let deletedQuestions=loadTrash();let selectedQuestionIds=new Set();let bulkSelectMode=false;let excludedPracticeTags=new Set();let quiz=null;let toastTimer;let pendingExplanationImages=[];let pendingQuestionImages=[];
 const APP_SETTINGS_KEY='wakeSolveSettings_v1';
@@ -522,6 +539,98 @@ function spStreak(){
  return {cur,best,studiedToday:!!days[today],doneToday:days[today]||0};
 }
 
+/* ===== 重複問題のスキャン =====
+   「問題文」と「答え」が完全に同じ（前後の空白と改行コードの違いだけは無視）個人の問題を探し、残す1問を選んで、ほかを「削除した問題」へ移す。
+   共有問題集の問題は対象外。削除した問題は7日以内なら復元できる。 */
+const DUP_KIND_LABEL={plain:'通常',sort:'並び替え',tf:'○×',num:'数値',choice:'選択式',fill:'穴埋め式'};
+let dupGroups=[],dupKeep={},dupScanned=0;
+function dupNorm(x){return String(x==null?'':x).replace(/\r\n?/g,'\n').trim()}
+function dupCreated(q){const t=parseInt(String(q&&q.id||'').slice(0,8),36);return Number.isFinite(t)&&t>9.4e11&&t<4.1e12?t:Infinity}
+function dupScore(q){return (Number(q.attempts)||0)*1000+(q.explanation?10:0)+((q.questionImages||[]).length+(q.explanationImages||[]).length)*5+parseTags(q.unit||'').length+(q.flagged?1:0)}
+function dupScan(){
+ const map=new Map();dupScanned=0;
+ for(const q of questions){
+  if(!q||q._sharedBookId)continue;dupScanned++;
+  const qt=dupNorm(q.question),an=dupNorm(q.answer);if(!qt||!an)continue;
+  const k=JSON.stringify([qt,an]);let l=map.get(k);if(!l){l=[];map.set(k,l)}l.push(q);
+ }
+ const groups=[];
+ for(const [k,list] of map){
+  if(list.length<2)continue;
+  // おすすめ＝回答の記録が多いもの→解説・画像・タグが多いもの→登録が古いもの
+  const items=list.slice().sort((a,b)=>dupScore(b)-dupScore(a)||(dupCreated(a)-dupCreated(b))||0);
+  groups.push({key:k,q:dupNorm(items[0].question),a:dupNorm(items[0].answer),items});
+ }
+ return groups;
+}
+function openDupScan(){
+ dupGroups=dupScan();dupKeep={};dupGroups.forEach(g=>{dupKeep[g.key]=g.items[0].id});
+ renderDup();
+ const sh=document.getElementById('dupSheet');sh.classList.remove('hidden');document.body.style.overflow='hidden';
+ const b=document.getElementById('dupBody');if(b)b.scrollTop=0;sh.querySelector('.dup-box').scrollTop=0;
+}
+function closeDupScan(){document.getElementById('dupSheet').classList.add('hidden');document.body.style.overflow=''}
+function dupRemovable(){let n=0;for(const g of dupGroups)n+=g.items.length-1;return n}
+function dupInfo(q){
+ const att=Number(q.attempts)||0,cor=Number(q.correct)||0,parts=[];
+ if(q.subject)parts.push(esc(q.subject));
+ parts.push(DUP_KIND_LABEL[qKind(q)]||'通常');
+ const tags=parseTags(q.unit||'').filter(t=>!['並び替え','○×','数値','選択式','穴埋め式'].includes(t));if(tags.length)parts.push(esc(tags.join('・')));
+ parts.push(att?`回答${att}回（正解率${Math.round(cor/att*100)}%）`:'未回答');
+ const t=dupCreated(q);if(t!==Infinity){const d=new Date(t);parts.push(`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}登録`)}
+ if(q.explanation)parts.push('解説あり');
+ const im=(q.questionImages||[]).length+(q.explanationImages||[]).length;if(im)parts.push(`画像${im}枚`);
+ if(q.flagged)parts.push('後で見る');
+ return parts.join(' ・ ');
+}
+function renderDup(){
+ const el=document.getElementById('dupBody');if(!el)return;
+ if(!dupGroups.length){
+  el.innerHTML=`<div class="dup-sum">重複している問題はありません。<br><small class="muted">${dupScanned}問を確認しました（問題文と答えが完全に同じものを探します。共有問題集の問題は対象外です）。</small></div><div class="dup-actions"><button class="btn light" type="button" onclick="openDupScan()">もう一度スキャン</button></div>`;
+  return;
+ }
+ const n=dupRemovable();
+ let h=`<div class="dup-sum"><b>${dupGroups.length}組</b>の重複が見つかりました。残す問題を選んでください（削除候補：${n}問）。<br><small class="muted">削除した問題は「削除した問題」に移り、7日以内なら復元できます。最初は「おすすめ」（回答の記録が多いもの）が選ばれています。</small></div>`;
+ h+=`<div class="dup-actions" style="margin:0 0 12px"><button class="btn primary" type="button" onclick="dupResolveAll()">選んだ問題を残して、${n}問を削除</button><button class="btn light" type="button" onclick="openDupScan()">選び直す／再スキャン</button></div>`;
+ dupGroups.forEach((g,gi)=>{
+  h+=`<div class="dup-group"><div class="dup-q">${esc(g.q.length>140?g.q.slice(0,140)+'…':g.q)}</div><div class="dup-a">答え：${esc(g.a.length>80?g.a.slice(0,80)+'…':g.a)}</div>`;
+  g.items.forEach((q,qi)=>{
+   h+=`<label class="dup-row"><input type="radio" name="dupg${gi}" data-gi="${gi}" value="${esc(String(q.id))}"${dupKeep[g.key]===q.id?' checked':''}><span><b>この問題を残す</b>${qi===0?'<span class="dup-rec">おすすめ</span>':''}<small>${dupInfo(q)}</small></span></label>`;
+  });
+  h+=`<div class="dup-actions"><button class="btn small light" type="button" data-resolve="${gi}">この組だけ整理（${g.items.length-1}問を削除）</button></div></div>`;
+ });
+ el.innerHTML=h;
+}
+function dupTrash(items){
+ if(!items.length)return true;
+ const oldQ=questions,oldT=deletedQuestions,now=Date.now(),ids=new Set(items.map(q=>q.id));
+ deletedQuestions=deletedQuestions.filter(q=>!ids.has(q.id));
+ deletedQuestions.push(...items.map(q=>({...q,deletedAt:now,duplicateRemoved:true})));
+ questions=questions.filter(q=>!ids.has(q.id));
+ if(!saveTrash()){questions=oldQ;deletedQuestions=oldT;return false} // 保存できないときは何も消さない
+ ids.forEach(id=>selectedQuestionIds.delete(id));
+ persist();return true;
+}
+function dupLosers(g){return g.items.filter(q=>q.id!==dupKeep[g.key])}
+function dupAfter(n){
+ toast(`重複していた${n}問を「削除した問題」へ移しました（7日以内なら復元できます）`);
+ dupGroups=dupScan();dupKeep={};dupGroups.forEach(g=>{dupKeep[g.key]=g.items[0].id});
+ renderDup();try{renderAll()}catch(e){}
+}
+function dupResolveGroup(gi){
+ const g=dupGroups[gi];if(!g)return;const lose=dupLosers(g);if(!lose.length)return;
+ if(!confirm(`この組の${lose.length}問を削除します。\n7日以内なら「削除した問題」から復元できます。`))return;
+ if(dupTrash(lose))dupAfter(lose.length);
+}
+function dupResolveAll(){
+ const lose=dupGroups.flatMap(dupLosers);if(!lose.length)return;
+ if(!confirm(`選んだ問題を残して、重複している${lose.length}問を削除します。\n7日以内なら「削除した問題」から復元できます。`))return;
+ if(dupTrash(lose))dupAfter(lose.length);
+}
+document.addEventListener('change',e=>{const t=e.target;if(t&&t.matches&&t.matches('#dupBody input[type=radio]')){const g=dupGroups[Number(t.dataset.gi)];if(g)dupKeep[g.key]=t.value}});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('#dupBody [data-resolve]');if(b)dupResolveGroup(Number(b.dataset.resolve))});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.getElementById('dupSheet').classList.contains('hidden'))closeDupScan()});
+
 /* ===== アチーブメント =====
    解除状況は studyPlus.ach（{id:'YYYY-MM-DD'}）に保存し、クラウド同期・バックアップに含まれる。
    条件は「今の記録から判定できるもの」と「その場の出来事で解除するもの（ev）」の2種類。
@@ -530,7 +639,7 @@ const ACH_CATS=[['streak','継続'],['stack','積み上げ'],['mastery','習得�
 const ACH=[];
 function achAdd(id,cat,name,desc,test,prog,fmt){ACH.push({id,cat,name,desc,test,prog,fmt,ev:!test})}
 [[3,'三日坊主を卒業'],[7,'1週間連続'],[30,'30日連続'],[100,'100日連続']].forEach(([n,nm])=>achAdd('streak'+n,'streak',nm,`${n}日連続で問題を解く`,s=>s.best>=n,s=>[s.best,n]));
-achAdd('goal1','streak','目標達成','1日の勉強時間の目標を達成する（その他 → 設定で目標を入力）。達成した日数が回数になります',s=>s.goalDays>=1,s=>[s.goalDays,1]);
+achAdd('goal1','streak','目標達成','1日の勉強時間の目標を達成する（その他 → 設定で目標を入力）。達成した日は、そのたびに通知します。達成した日数が回数になります',s=>s.goalDays>=1,s=>[s.goalDays,1]);
 achAdd('goal7','streak','目標を7日連続','勉強時間の目標を7日連続で達成する',s=>s.goalRun>=7,s=>[s.goalRun,7]);
 achAdd('early','streak','早起き学習','午前4時〜6時に1問解く（その場で解除）。解いた日数が回数になります');
 [[10,'はじめの10問'],[100,'100問達成'],[500,'500問達成'],[1000,'1,000問達成'],[5000,'5,000問達成']].forEach(([n,nm])=>achAdd('ans'+n,'stack',nm,`累計${n.toLocaleString()}問に回答する`,s=>s.total>=n,s=>[s.total,n]));
@@ -586,6 +695,7 @@ function achCheck(){
   const first=!studyPlus.achSeeded;if(first)studyPlus.achSeeded=true;
   if(fresh.length||first){spSaveLocal();if(cloudUser&&!applyingCloud)cloudSave()}
   if(fresh.length)achNotify(fresh,first);
+  achGoalFire(0,fresh.includes('goal1'));
   if(currentView==='ach')renderAch();
  }catch(e){console.warn('achievement check failed',e)}
 }
@@ -603,6 +713,28 @@ function achBump(id){
   if(studyPlus.ach&&studyPlus.ach[id]){spSaveLocal();if(cloudUser&&!applyingCloud)cloudSave();if(currentView==='ach')renderAch()}
   else achUnlock(id);
  }catch(e){console.warn('achievement count failed',e)}
+}
+/* 目標達成は、1日の勉強時間の目標に届くたびに（1日1回）通知する。
+   勉強タイマーが動いている間も、目標に届いた瞬間に通知する。 */
+function achGoalFire(extraSec,skipToast){
+ try{
+  const goal=Number(appSettings.goalMin)||0;if(goal<=0||!studyPlus)return false;
+  const t=spToday(),committed=timeDayTotal(t);
+  if(committed+(extraSec||0)<goal*60)return false;
+  if(!studyPlus.achLast)studyPlus.achLast={};
+  if(studyPlus.achLast.goal===t)return false;
+  studyPlus.achLast.goal=t;
+  spSaveLocal();if(cloudUser&&!applyingCloud)cloudSave();
+  if(skipToast)return true;
+  const a=ACH.find(x=>x.id==='goal1');if(!a)return true;
+  if(!studyPlus.ach)studyPlus.ach={};
+  if(studyPlus.ach.goal1){
+   let n=1;try{n=achStats().goalDays+(committed<goal*60?1:0)}catch(e){}
+   achQueue.push(Object.assign({},a,{repeat:Math.max(1,n)}));achPump();
+  }else achUnlock('goal1');
+  if(currentView==='ach')renderAch();
+  return true;
+ }catch(e){console.warn('goal notify failed',e);return false}
 }
 function achOnResult(q,ok,pa,pc){
  try{
@@ -623,7 +755,7 @@ function achPump(){
  const el=document.getElementById('achToast');if(!el)return;
  const a=achQueue.shift(),many=achQueue.length>=3;achShowing=true;
  el.style.setProperty('--lvc',ACH_LV_COLOR[a.lv]);
- el.innerHTML=`<b>アチーブメント解除 · ${ACH_LV_NAME[a.lv]}</b><span>${esc(a.name)}</span>`;el.classList.remove('hidden');
+ el.innerHTML=a.repeat?`<b>アチーブメント達成 · ${ACH_LV_NAME[a.lv]} · ${a.repeat}回目</b><span>${esc(a.name)}</span>`:`<b>アチーブメント解除 · ${ACH_LV_NAME[a.lv]}</b><span>${esc(a.name)}</span>`;el.classList.remove('hidden');
  setTimeout(()=>{el.classList.add('hidden');setTimeout(()=>{achShowing=false;achPump()},200)},many?1700:3200);
 }
 function achSummary(){const d=ACH.filter(a=>studyPlus.ach&&studyPlus.ach[a.id]).length;return `${d} / ${ACH.length} 解除`}
@@ -2209,6 +2341,7 @@ function timerTickStart(){
   const t=timerRun();if(!t){clearInterval(timerTick);timerTick=null;return}
   const el=document.getElementById('timerClock');if(el)el.textContent=fmtHMS((Date.now()-t.start)/1000);
   const tot=document.getElementById('timerTodayLive');if(tot)tot.textContent=fmtHM(timeDayTotal(spToday())+liveSecsToday(t));
+  if((Number(appSettings.goalMin)||0)>0)achGoalFire(liveSecsToday(t));
  },1000);
 }
 function timerStart(){
@@ -2264,7 +2397,7 @@ function appUseTick(){
 }
 function appUseFlush(cloud){
  const secs=Math.floor(appUsePending);if(secs<1)return;appUsePending-=secs;
- try{timeAdd(spToday(),APPUSE_SUBJ,secs);spPruneDays(studyPlus);if(cloud)spSave();else spSaveLocal()}catch(e){console.warn('app use time failed',e)}
+ try{timeAdd(spToday(),APPUSE_SUBJ,secs);spPruneDays(studyPlus);if(cloud)spSave();else{spSaveLocal();achSoon()}}catch(e){console.warn('app use time failed',e)}
 }
 setInterval(appUseTick,5000);
 setInterval(()=>appUseFlush(false),30000);
